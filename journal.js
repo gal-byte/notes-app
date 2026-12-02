@@ -448,8 +448,8 @@ function journalEditorHtml(draft) {
       ${area('happened', JOURNAL_WORDS.happened)}
       ${area('good', JOURNAL_WORDS.good)}
       ${area('hard', JOURNAL_WORDS.hard)}
-      ${area('tomorrow', JOURNAL_WORDS.tomorrow)}
-      <div id="tomorrow-reminder">${tomorrowButtonHtml(draft)}</div>
+      ${(draft.tomorrow || '').trim() ? `${area('tomorrow', JOURNAL_WORDS.tomorrow)}
+      <div id="tomorrow-reminder">${tomorrowButtonHtml(draft)}</div>` : ''}
       <div class="text-block journal-quote">
         <span class="label">${JOURNAL_WORDS.quoteOfDay}</span>
         <textarea data-key="quote" dir="auto" rows="2" placeholder="${JOURNAL_WORDS.quoteHint}">${escapeHtml(draft.quote || '')}</textarea>
@@ -609,7 +609,8 @@ function setupJournalEditor(form, editor, saveSoon) {
       form.querySelector('#tomorrow-reminder').innerHTML = tomorrowButtonHtml(draft);
     }
   });
-  form.querySelector('#tomorrow-reminder').addEventListener('click', async event => {
+  // (the box shows only on old entries that already have something in it)
+  form.querySelector('#tomorrow-reminder')?.addEventListener('click', async event => {
     if (!event.target.closest('[data-make-reminder]')) return;
     const lines = draft.tomorrow.trim().split('\n');
     const next = parseISODate(draft.date || toISODate(new Date()));
