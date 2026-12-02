@@ -203,21 +203,25 @@ const NOT_A_TIME_AFTER = ['ש"ח', 'ש״ח', 'שח', 'שקל', 'שקלים', '�
 
 // Find a time. Returns { time: "09:15", matched, unsure } or null.
 //   "17:30" · "ב-17:30" · "בשעה 9" · "בשעה 9:15" · "1020" (= 10:20)
+//   "ב 900" · "ב-930" · "בשעה 1020" (3-4 digits after "ב" / "בשעה": sure it's a time, 2026-12-02)
 function findTime(text) {
-  const before = '(^|\\s)(?:ב[-־]?|בשעה\\s+|שעה\\s+)?';
+  const at = '(?:ב[-־]?\\s?|בשעה\\s+|שעה\\s+)';   // "ב 900" (with a space) too
+  const before = `(^|\\s)${at}?`;
   let unsure = false;
 
   let m = text.match(new RegExp(`${before}(\\d{1,2}):(\\d{2})${EDGE_AFTER}`))
        || text.match(new RegExp(`(^|\\s)(?:בשעה|שעה)\\s+(\\d{1,2})()${EDGE_AFTER}`));
 
   if (!m) {
-    // Four digits with no colon, like "1020". Could also be a price or
-    // an amount ("1500 שקל", "1000 גרם"), so check the next word.
-    m = text.match(new RegExp(`${before}(\\d{2})(\\d{2})${EDGE_AFTER}`));
+    // Three or four digits with no colon, like "1020" or "ב 900". Could also be a price or
+    // an amount ("1500 שקל", "ב 300 שקל"), so check the next word. Only "ב"/"בשעה" in front
+    // makes it sure; a bare "1020" stays unsure, and a bare "900" is never a time.
+    m = text.match(new RegExp(`(^|\\s)${at}(\\d{1,2})(\\d{2})${EDGE_AFTER}`))
+     || text.match(new RegExp(`${before}(\\d{2})(\\d{2})${EDGE_AFTER}`));
     if (m) {
       const nextWord = text.slice(m.index + m[0].length).trim().split(/\s+/)[0] || '';
       if (NOT_A_TIME_AFTER.includes(nextWord)) return null;
-      unsure = true;
+      unsure = !new RegExp(`^${at}`).test(m[0].slice(m[1].length));
     }
   }
   if (!m) return null;
