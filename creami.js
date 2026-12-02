@@ -1,28 +1,33 @@
 // ============================================================
 // NINJA CREAMI (#/creami, 2026-12-02)
-// Creami recipes ("bases") are ordinary recipes tagged קרימי. They stay out of
-// the מתכונים list and live on their own page inside the food hub.
+// Flavors as big tiles (two to a row, about four on a screen). Each flavor is
+// a recipe tagged קרימי that points to a saved base (its creamiBase field) and
+// lists only what it adds; its page shows everything together: base + extras.
+// Bases are recipes tagged "קרימי, בסיס". None of them show in מתכונים.
 //
-//   - Adding: the box at the bottom of #/creami, or "קרימי: שם" anywhere
-//     (lines after the name = ingredients, like any recipe).
-//   - Numbers: a Creami recipe's page has the product picker (mealpicker.js),
-//     saved as the recipe's foodItems. The pint's calories and protein add up
-//     from it: exact, no AI. "מנות" = how many pints the recipe makes (empty = 1).
-//   - "אכלתי": how much of the pint, plus mix-ins ("2 פתי בר"). With no mix-ins
-//     the meal is saved already counted (the picker's items, scaled). With
-//     mix-ins the pint's numbers are written next to it, so the server keeps
-//     them and only estimates the mix-ins.
-//   - Mix-ins you used before show as chips, read from past Creami meals in
-//     ארוחות (so they're the same on every device).
+//   - Adding a flavor: the "+" tile → name, tap a saved base, the extras. Quick.
+//     "קרימי: שם" in any quick-add box makes a flavor without a base.
+//   - Numbers: each base's and flavor's page has the product picker
+//     (mealpicker.js, saved as foodItems). A pint = the base's products
+//     (divided by the base's מנות = pints it makes, empty = 1) + the flavor's.
+//   - "אכלתי" on a tile: how much of the pint, plus mix-ins ("2 פתי בר"). Fully
+//     counted and no mix-ins: saved already counted (no AI). Otherwise the known
+//     numbers are written in, so the server estimates only what's missing.
+//   - Mix-ins used before show as chips (from the "תוספות:" lines of past 🍦
+//     meals in ארוחות, so they're the same on every device).
 // ============================================================
 
 const CREAMI_TAG = 'קרימי';
+const CREAMI_BASE_TAG = 'בסיס';
 const CREAMI_MEAL_MARK = '🍦';
 const CREAMI_PORTIONS = [0.25, 0.5, 0.75, 1];
 const CREAMI_MIXIN_CHIPS = 8;
+const CREAMI_TINTS = ['pink', 'amber', 'violet', 'teal', 'orange', 'sky', 'green', 'rose'];
 const CREAMI_WORDS = {
   title: 'קרימי',
   pickTitle: 'מה יש בפיינט (לחישוב קלוריות)',
+  pickBase: 'מה יש בבסיס (לחישוב קלוריות)',
+  pickExtras: 'מה הטעם מוסיף (לחישוב קלוריות)',
   ate: 'אכלתי',
   howMuch: 'כמה אכלתי',
   portion: p => ({ 0.25: 'רבע פיינט', 0.5: 'חצי פיינט', 0.75: '¾ פיינט', 1: 'פיינט שלם' }[p] || `${p} פיינט`),
@@ -30,69 +35,121 @@ const CREAMI_WORDS = {
   mixins: 'תוספות (לא חובה)',
   mixinsHint: 'למשל: 2 פתי בר, כף חמאת בוטנים',
   mixinsLine: text => `תוספות: ${text}`,
-  save: 'הוספה לארוחות',
+  saveMeal: 'הוספה לארוחות',
   cancel: 'ביטול',
-  perPint: (kcal, protein) => `פיינט: ${kcal} קל׳ · ${protein} ג׳`,
-  noNumbers: 'בלי מספרים',
+  numbers: (kcal, protein) => `${kcal} קל׳ · ${protein} ג׳`,
+  perPint: (kcal, protein) => `פיינט: ${kcal} קל׳ · ${protein} ג׳ חלבון`,
   baseLine: (portion, title, kcal, protein) => `${portion} ${title}: ${kcal} קל׳ · ${protein} ג׳ חלבון`,
-  fromRecipe: (portion, title, pints) => `${portion} מהמתכון "${title}"${pints > 1 ? ` (המתכון ל-${pints} פיינטים)` : ''}`,
-  ingredients: 'מצרכים (לכל המתכון)',
-  placeholder: 'בסיס חדש: שם, ובשורות הבאות המצרכים…',
-  empty: 'עוד אין מתכונים לקרימי. כותבים למטה את שם הבסיס, ובשורות הבאות את המצרכים.',
+  fromRecipe: (portion, title) => `${portion} קרימי "${title}"`,
+  ingredients: 'מצרכים לפיינט',
+  newFlavor: 'טעם חדש',
+  newBase: 'בסיס חדש',
+  bases: 'בסיסים',
+  name: 'שם',
+  flavorHint: 'למשל: שוקולד בוטנים',
+  baseHint: 'למשל: בסיס חלבון',
+  base: 'הבסיס',
+  noBase: 'בלי בסיס',
+  extras: 'מה עוד נכנס',
+  extrasHint: 'מצרך בכל שורה, למשל: 2 כפות קקאו',
+  baseIngredients: 'המצרכים',
+  baseIngredientsHint: 'מצרך בכל שורה, למשל: 400 מ״ל חלב',
+  extrasField: 'מצרכים נוספים (מעבר לבסיס)',
+  allIngredients: 'כל המצרכים',
+  fromBase: name => `מהבסיס "${name}"`,
+  baseGone: 'הבסיס נמחק',
+  save: 'שמירה',
+  saved: name => `נשמר: ${escapeHtml(name)}`,
+  noBasesYet: 'עוד אין בסיסים. אפשר להוסיף אחד כאן, או לשמור בלי.',
   logged: title => `נוסף לארוחות: ${escapeHtml(title)}`,
   failed: 'לא נשמר. אפשר לנסות שוב.',
 };
+
+// ---------- What is what ----------
 
 function isCreamiRecipe(group, draft) {
   return group === 'recipes' && parseTags(draft?.tags).includes(CREAMI_TAG);
 }
 
-async function creamiRecipes() {
-  return (await getItemsInGroup('recipes')).filter(item => isCreamiRecipe('recipes', item));
+function isCreamiBase(group, draft) {
+  return isCreamiRecipe(group, draft) && parseTags(draft.tags).includes(CREAMI_BASE_TAG);
 }
 
-// How many pints the recipe makes ("מנות"), 1 when empty
+function isCreamiFlavor(group, draft) {
+  return isCreamiRecipe(group, draft) && !isCreamiBase(group, draft);
+}
+
+async function creamiAll() {
+  const all = (await getItemsInGroup('recipes')).filter(item => isCreamiRecipe('recipes', item));
+  return {
+    flavors: all.filter(item => !isCreamiBase('recipes', item)),
+    bases: all.filter(item => isCreamiBase('recipes', item)),
+  };
+}
+
+const creamiLines = text => (text || '').split('\n').map(line => line.trim()).filter(Boolean);
+const creamiFood = item => (Array.isArray(item?.foodItems) ? item.foodItems.filter(x => x && typeof x === 'object') : []);
+
+// How many pints a base makes ("מנות"), 1 when empty
 function creamiPints(recipe) {
-  const n = Number(String(recipe.servings || '').replace(',', '.').match(/[\d.]+/)?.[0]);
+  const n = Number(String(recipe?.servings || '').replace(',', '.').match(/[\d.]+/)?.[0]);
   return n > 0 ? n : 1;
 }
 
-// One pint's numbers from the recipe's picked products, or null when none are picked
-function creamiPerPint(recipe) {
-  const items = Array.isArray(recipe.foodItems) ? recipe.foodItems.filter(x => x && typeof x === 'object') : [];
-  if (!items.length) return null;
-  const total = itemsTotal(items.map(x => ({ ...x, ...itemNumbers(x) })));
-  const pints = creamiPints(recipe);
-  return { kcal: Math.round(total.kcal / pints), protein: Math.round(total.protein / pints) };
-}
-
-// The picked products for a portion: every amount times the factor (whole recipe → what was eaten)
-function creamiScaledItems(recipe, portion) {
-  const factor = portion / creamiPints(recipe);
-  return recipe.foodItems.filter(x => x && typeof x === 'object').map(x => {
+// The products of one pint: the base's share plus the flavor's own, each recounted
+function creamiPintItems(flavor, base) {
+  const scale = (items, factor) => items.map(x => {
     const scaled = { ...x, grams: Math.round((x.grams || 0) * factor * 10) / 10 };
     if (x.unit) scaled.count = Math.round((x.count || 0) * factor * 100) / 100;
     return { ...scaled, ...itemNumbers(scaled) };
   });
+  return [...(base ? scale(creamiFood(base), 1 / creamiPints(base)) : []), ...scale(creamiFood(flavor), 1)];
+}
+
+// Are the pint's numbers all known? (a base with products, and products for the flavor's extras)
+function creamiCounted(flavor, base) {
+  const baseOk = !base || creamiFood(base).length > 0;
+  const extrasOk = creamiFood(flavor).length > 0 || !creamiLines(flavor.ingredients).length;
+  return baseOk && extrasOk && (creamiFood(base).length + creamiFood(flavor).length) > 0;
+}
+
+// One pint's numbers, or null when nothing is picked yet. A base alone: per pint of it.
+function creamiPerPint(flavor, base) {
+  const items = creamiPintItems(flavor, base);
+  if (!items.length) return null;
+  return itemsTotal(items);
+}
+
+// Every ingredient of the flavor: the base's lines (for one pint's worth) then its own
+function creamiAllIngredients(flavor, base) {
+  return [...(base ? creamiLines(base.ingredients) : []), ...creamiLines(flavor.ingredients)];
 }
 
 // The meal for "אכלתי": { title, text, foodItems? }
-function creamiMeal(recipe, portion, mixins) {
-  const name = (recipe.title || '').trim() || CREAMI_WORDS.title;
+function creamiMeal(flavor, base, portion, mixins) {
+  const name = (flavor.title || '').trim() || CREAMI_WORDS.title;
   const words = CREAMI_WORDS.portion(portion);
   const title = `${CREAMI_MEAL_MARK} ${name} · ${words}`;
-  const per = creamiPerPint(recipe);
-  if (per && !mixins) {
-    const foodItems = creamiScaledItems(recipe, portion);
+  const counted = creamiCounted(flavor, base);
+  if (counted && !mixins) {
+    const foodItems = creamiPintItems(flavor, base).map(x => {
+      const scaled = { ...x, grams: Math.round(x.grams * portion * 10) / 10 };
+      if (x.unit) scaled.count = Math.round((x.count || 0) * portion * 100) / 100;
+      return { ...scaled, ...itemNumbers(scaled) };
+    });
     return { title, text: textWithTotal('', foodItems), foodItems };
   }
   const lines = [];
-  if (per) {
+  if (counted) {
+    const per = creamiPerPint(flavor, base);
     lines.push(CREAMI_WORDS.baseLine(words, name, Math.round(per.kcal * portion), Math.round(per.protein * portion)));
   } else {
-    lines.push(CREAMI_WORDS.fromRecipe(words, name, creamiPints(recipe)));
-    const ingredients = (recipe.ingredients || '').split('\n').map(line => line.trim()).filter(Boolean).join(' · ');
-    if (ingredients) lines.push(`${CREAMI_WORDS.ingredients}: ${ingredients.slice(0, INGREDIENTS_MAX)}`);
+    lines.push(CREAMI_WORDS.fromRecipe(words, name));
+    const baseLines = base ? creamiLines(base.ingredients).join(' · ') : '';
+    const own = creamiLines(flavor.ingredients).join(' · ');
+    const pints = base ? creamiPints(base) : 1;
+    if (baseLines) lines.push(`הבסיס${pints > 1 ? ` (ל-${pints} פיינטים)` : ''}: ${baseLines.slice(0, INGREDIENTS_MAX)}`);
+    if (own) lines.push(`${base ? 'הטעם מוסיף לפיינט' : CREAMI_WORDS.ingredients}: ${own.slice(0, INGREDIENTS_MAX)}`);
   }
   if (mixins) lines.push(CREAMI_WORDS.mixinsLine(mixins));
   return { title, text: lines.join('\n') };
@@ -113,20 +170,44 @@ function creamiMixinsUsed(meals) {
   return [...counts].sort((a, b) => b[1] - a[1]).slice(0, CREAMI_MIXIN_CHIPS).map(([mixin]) => mixin);
 }
 
-// ---------- The page ----------
+// The same flavor keeps the same color
+function creamiTint(name) {
+  let hash = 0;
+  for (const ch of name || '') hash = (hash * 31 + ch.codePointAt(0)) >>> 0;
+  return CREAMI_TINTS[hash % CREAMI_TINTS.length];
+}
+
+// ---------- The page: the tiles ----------
+
+let creamiState = { flavors: [], bases: [] };   // what the page shows, for the sheets
+const creamiBaseOf = flavor => creamiState.bases.find(b => b.id === flavor.creamiBase) || null;
 
 async function creamiScreen() {
-  const recipes = await creamiRecipes();
-  if (!recipes.length) {
-    return `<div class="empty">${groupBadge({ icon: 'star', tint: 'pink' }, 'large')}<span>${CREAMI_WORDS.empty}</span></div>`;
-  }
-  return rowList(sortItems(recipes, 'abc').map(item => {
-    const per = creamiPerPint(item);
-    const pill = `<span class="calories">${per ? CREAMI_WORDS.perPint(bigNumber(per.kcal), bigNumber(per.protein)) : CREAMI_WORDS.noNumbers}</span>`;
-    const ate = mealsGroup() ? `<span class="pill-button creami-ate" role="button" tabindex="0" data-creami-ate="${escapeHtml(item.id)}">${CREAMI_WORDS.ate}</span>` : '';
-    const sub = escapeHtml((item.ingredients || '').split('\n').map(l => l.trim()).filter(Boolean).join(' · '));
-    return itemRow(item, sub, { photo: item.photo, end: pill + ate });
-  }));
+  creamiState = await creamiAll();
+  const { flavors, bases } = creamiState;
+  const tiles = sortItems(flavors, 'abc').map(flavor => {
+    const base = creamiBaseOf(flavor);
+    const per = creamiPerPint(flavor, base);
+    const cover = flavor.photo ? `<img class="creami-photo" src="${photoUrl(flavor.photo)}" alt="">` : '';
+    return `<a class="creami-tile t-${creamiTint(flavor.title)}${cover ? ' with-photo' : ''}" href="#/item/${escapeHtml(flavor.id)}">
+      ${cover}<span class="creami-icon" aria-hidden="true">${CREAMI_MEAL_MARK}</span>
+      <span class="creami-name" dir="auto">${escapeHtml(flavor.title || CREAMI_WORDS.title)}</span>
+      ${base ? `<span class="creami-base" dir="auto">${escapeHtml(base.title)}</span>` : ''}
+      ${per ? `<span class="creami-numbers">${CREAMI_WORDS.numbers(bigNumber(per.kcal), bigNumber(per.protein))}</span>` : ''}
+      ${mealsGroup() ? `<span class="pill-button creami-ate" role="button" tabindex="0" data-creami-ate="${escapeHtml(flavor.id)}">${CREAMI_WORDS.ate}</span>` : ''}
+    </a>`;
+  });
+  tiles.push(`<button type="button" class="creami-tile creami-add" data-creami-new="flavor">${icon('plus')}<span class="creami-name">${CREAMI_WORDS.newFlavor}</span></button>`);
+  const baseChips = sortItems(bases, 'abc').map(base =>
+    `<a class="chip" href="#/item/${escapeHtml(base.id)}" dir="auto">${escapeHtml(base.title)}</a>`).join('');
+  return `<div class="creami-grid">${tiles.join('')}</div>
+    ${sectionLabel(CREAMI_WORDS.bases)}
+    <div class="meal-chips creami-bases">${baseChips}<button type="button" class="chip" data-creami-new="base">+ ${CREAMI_WORDS.newBase}</button></div>
+    <div class="creami-sheet" id="creami-sheet" hidden></div>`;
+}
+
+function creamiLastBase() {
+  try { return localStorage.getItem('creamiBase') || ''; } catch { return ''; }
 }
 
 function creamiPortionStart() {
@@ -138,54 +219,111 @@ function creamiPortionStart() {
   }
 }
 
-function creamiFormHtml(recipeId, mixins) {
+function creamiBaseChipsHtml(bases, chosen) {
+  return [['', CREAMI_WORDS.noBase], ...sortItems(bases, 'abc').map(b => [b.id, b.title])].map(([id, name]) =>
+    `<button type="button" class="chip${id === chosen ? ' selected' : ''}" data-creami-pick-base="${escapeHtml(id)}" dir="auto">${escapeHtml(name)}</button>`).join('');
+}
+
+function creamiNewFlavorHtml() {
+  const last = creamiLastBase();
+  const chosen = creamiState.bases.some(b => b.id === last) ? last : (creamiState.bases.length === 1 ? creamiState.bases[0].id : '');
+  return `<form class="creami-form" data-creami-save="flavor">
+    <h3>${CREAMI_WORDS.newFlavor}</h3>
+    <input type="text" name="title" dir="auto" autocomplete="off" required placeholder="${CREAMI_WORDS.flavorHint}" aria-label="${CREAMI_WORDS.name}">
+    <span class="field-label">${CREAMI_WORDS.base}</span>
+    <input type="hidden" name="base" value="${escapeHtml(chosen)}">
+    <div class="meal-chips">${creamiBaseChipsHtml(creamiState.bases, chosen)}</div>
+    ${creamiState.bases.length ? '' : `<p class="field-hint">${CREAMI_WORDS.noBasesYet}</p>`}
+    <label class="field-label">${CREAMI_WORDS.extras}
+      <textarea name="ingredients" dir="auto" rows="3" placeholder="${CREAMI_WORDS.extrasHint}"></textarea></label>
+    ${creamiSheetButtons(CREAMI_WORDS.save)}
+  </form>`;
+}
+
+function creamiNewBaseHtml() {
+  return `<form class="creami-form" data-creami-save="base">
+    <h3>${CREAMI_WORDS.newBase}</h3>
+    <input type="text" name="title" dir="auto" autocomplete="off" required placeholder="${CREAMI_WORDS.baseHint}" aria-label="${CREAMI_WORDS.name}">
+    <label class="field-label">${CREAMI_WORDS.baseIngredients}
+      <textarea name="ingredients" dir="auto" rows="4" placeholder="${CREAMI_WORDS.baseIngredientsHint}"></textarea></label>
+    ${creamiSheetButtons(CREAMI_WORDS.save)}
+  </form>`;
+}
+
+function creamiAteHtml(flavor, mixins) {
   const start = creamiPortionStart();
   const portions = CREAMI_PORTIONS.map(p => `<button type="button" class="chip${p === start ? ' selected' : ''}" data-creami-portion="${p}"
     aria-label="${CREAMI_WORDS.portion(p)}">${CREAMI_WORDS.portionChip(p)}</button>`).join('');
   const chips = mixins.map(m => `<button type="button" class="chip" data-creami-mixin="${escapeHtml(m)}">+ ${escapeHtml(m)}</button>`).join('');
-  return `<form class="add-meal-form creami-form" data-creami-form="${escapeHtml(recipeId)}">
+  return `<form class="creami-form" data-creami-save="meal" data-flavor="${escapeHtml(flavor.id)}">
+    <h3 dir="auto">${CREAMI_MEAL_MARK} ${escapeHtml(flavor.title)}</h3>
     <input type="hidden" name="portion" value="${start}">
-    <div class="creami-portions"><span>${CREAMI_WORDS.howMuch}</span> ${portions}</div>
-    <label class="add-meal-changes">${CREAMI_WORDS.mixins}
+    <div class="meal-chips creami-portions"><span>${CREAMI_WORDS.howMuch}</span> ${portions}</div>
+    <label class="field-label">${CREAMI_WORDS.mixins}
       <input type="text" name="mixins" dir="auto" autocomplete="off" placeholder="${CREAMI_WORDS.mixinsHint}"></label>
-    ${chips ? `<div class="meal-chips creami-mixins">${chips}</div>` : ''}
-    <span class="add-meal-buttons">
-      <button type="submit" class="pill-button">${icon('plus', 'inline')} ${CREAMI_WORDS.save}</button>
-      <button type="button" class="pill-button" data-creami-cancel>${CREAMI_WORDS.cancel}</button>
-    </span>
+    ${chips ? `<div class="meal-chips">${chips}</div>` : ''}
+    ${creamiSheetButtons(CREAMI_WORDS.saveMeal)}
   </form>`;
 }
 
-async function openCreamiForm(button) {
-  const row = button.closest('.row');
-  if (!row) return;
-  const open = row.nextElementSibling?.matches('[data-creami-form]') ? row.nextElementSibling : null;
-  document.querySelectorAll('[data-creami-form]').forEach(form => form.remove());
-  if (open) return;   // a second tap closes it
+function creamiSheetButtons(save) {
+  return `<span class="add-meal-buttons">
+      <button type="submit" class="pill-button">${icon('plus', 'inline')} ${save}</button>
+      <button type="button" class="pill-button" data-creami-close>${CREAMI_WORDS.cancel}</button>
+    </span>`;
+}
+
+function openCreamiSheet(html) {
+  const sheet = document.getElementById('creami-sheet');
+  if (!sheet) return;
+  sheet.innerHTML = html;
+  sheet.hidden = false;
+  sheet.querySelector('input[type=text]')?.focus();
+}
+
+function closeCreamiSheet() {
+  const sheet = document.getElementById('creami-sheet');
+  if (sheet) { sheet.hidden = true; sheet.innerHTML = ''; }
+}
+
+async function openCreamiAte(flavorId) {
+  const flavor = creamiState.flavors.find(f => f.id === flavorId);
+  if (!flavor) return;
   const meals = mealsGroup();
   const mixins = meals ? creamiMixinsUsed(await getItemsInGroup(meals.id)) : [];
-  row.insertAdjacentHTML('afterend', creamiFormHtml(button.dataset.creamiAte, mixins));
+  openCreamiSheet(creamiAteHtml(flavor, mixins));
+}
+
+// Choosing one chip of a row (base, portion): it's marked and its value goes in the hidden box
+function creamiChoose(form, chip, attr, field) {
+  form.querySelectorAll(`[${attr}]`).forEach(b => b.classList.toggle('selected', b === chip));
+  form.elements[field].value = chip.getAttribute(attr);
+  haptic(5);
 }
 
 document.addEventListener('click', event => {
-  const button = event.target.closest('[data-creami-ate]');
-  if (button) {
-    event.preventDefault();   // the button sits inside the recipe's row link
+  const ate = event.target.closest('[data-creami-ate]');
+  if (ate) {
+    event.preventDefault();   // the button sits inside the flavor's tile link
     event.stopPropagation();
     haptic(5);
-    openCreamiForm(button);
+    openCreamiAte(ate.dataset.creamiAte);
     return;
   }
-  const form = event.target.closest('[data-creami-form]');
-  if (!form) return;
-  if (event.target.closest('[data-creami-cancel]')) { form.remove(); return; }
-  const portion = event.target.closest('[data-creami-portion]');
-  if (portion) {
-    form.querySelectorAll('[data-creami-portion]').forEach(b => b.classList.toggle('selected', b === portion));
-    form.elements.portion.value = portion.dataset.creamiPortion;
+  const add = event.target.closest('[data-creami-new]');
+  if (add) {
     haptic(5);
+    openCreamiSheet(add.dataset.creamiNew === 'base' ? creamiNewBaseHtml() : creamiNewFlavorHtml());
     return;
   }
+  if (event.target.closest('[data-creami-close]')) { closeCreamiSheet(); return; }
+  if (event.target.id === 'creami-sheet') { closeCreamiSheet(); return; }   // a tap outside the form
+  const form = event.target.closest('.creami-form');
+  if (!form) return;
+  const base = event.target.closest('[data-creami-pick-base]');
+  if (base) { creamiChoose(form, base, 'data-creami-pick-base', 'base'); return; }
+  const portion = event.target.closest('[data-creami-portion]');
+  if (portion) { creamiChoose(form, portion, 'data-creami-portion', 'portion'); return; }
   const mixin = event.target.closest('[data-creami-mixin]');
   if (mixin) {
     const box = form.elements.mixins;
@@ -201,29 +339,111 @@ document.addEventListener('keydown', event => {
   const button = event.target.closest?.('[data-creami-ate]');
   if (!button || (event.key !== 'Enter' && event.key !== ' ')) return;
   event.preventDefault();
-  openCreamiForm(button);
+  openCreamiAte(button.dataset.creamiAte);
 });
 
 document.addEventListener('submit', async event => {
-  const form = event.target.closest('[data-creami-form]');
+  const form = event.target.closest('.creami-form');
   if (!form) return;
   event.preventDefault();
-  const meals = mealsGroup();
   const submit = form.querySelector('[type=submit]');
-  if (!meals || submit.disabled) return;
-  submit.disabled = true;   // no double meals from a double tap
+  if (submit.disabled) return;
+  submit.disabled = true;   // nothing twice from a double tap
   try {
-    const recipe = await getItem(form.dataset.creamiForm);
-    if (!recipe) return;
-    const portion = CREAMI_PORTIONS.includes(Number(form.elements.portion.value)) ? Number(form.elements.portion.value) : 1;
-    const mixins = form.elements.mixins.value.split(',').map(s => s.trim().replace(/\s+/g, ' ')).filter(Boolean).join(', ');
-    try { localStorage.setItem('creamiPortion', String(portion)); } catch { /* not important */ }
-    const item = await addItem(meals.id, creamiMeal(recipe, portion, mixins));
-    form.remove();
-    loggedToast(CREAMI_WORDS.logged(item.title), item);
+    const kind = form.dataset.creamiSave;
+    if (kind === 'meal') {
+      const meals = mealsGroup();
+      const flavor = await getItem(form.dataset.flavor);
+      if (!meals || !flavor) return;
+      const base = flavor.creamiBase ? await getItem(flavor.creamiBase) : null;
+      const portion = CREAMI_PORTIONS.includes(Number(form.elements.portion.value)) ? Number(form.elements.portion.value) : 1;
+      const mixins = form.elements.mixins.value.split(',').map(s => s.trim().replace(/\s+/g, ' ')).filter(Boolean).join(', ');
+      try { localStorage.setItem('creamiPortion', String(portion)); } catch { /* not important */ }
+      const item = await addItem(meals.id, creamiMeal(flavor, base, portion, mixins));
+      closeCreamiSheet();
+      loggedToast(CREAMI_WORDS.logged(item.title), item);
+      return;
+    }
+    const title = form.elements.title.value.trim().replace(/\s+/g, ' ');
+    if (!title) return;
+    const fields = { title, ingredients: form.elements.ingredients.value.trim() };
+    if (kind === 'base') {
+      fields.tags = `${CREAMI_TAG}, ${CREAMI_BASE_TAG}`;
+    } else {
+      fields.tags = CREAMI_TAG;
+      if (form.elements.base.value) fields.creamiBase = form.elements.base.value;
+      try { localStorage.setItem('creamiBase', form.elements.base.value); } catch { /* not important */ }
+    }
+    const item = await addItem('recipes', fields);
+    haptic();
+    closeCreamiSheet();
+    await showScreen(true);
+    showToast(CREAMI_WORDS.saved(title), {
+      action: TEXT.undo,
+      onAction: async () => { await deleteItem(item.id); showScreen(true); },
+    });
   } catch {
     showToast(CREAMI_WORDS.failed);
   } finally {
     submit.disabled = false;
   }
 });
+
+// ---------- A flavor's page ----------
+// Above its fields: the base (chips to change it) and every ingredient together. The flavor's own
+// ingredients field is labeled "מצרכים נוספים"; the list redraws as you type there.
+
+let creamiPageBases = [];
+
+async function loadCreamiPage(item) {
+  creamiPageBases = isCreamiFlavor(item.group, item) ? (await creamiAll()).bases : [];
+}
+
+function creamiAllListHtml(draft) {
+  const base = creamiPageBases.find(b => b.id === draft.creamiBase) || null;
+  const per = creamiPerPint(draft, base);
+  const lines = creamiAllIngredients(draft, base);
+  const gone = draft.creamiBase && !base ? `<p class="field-hint">${CREAMI_WORDS.baseGone}</p>` : '';
+  return `${gone}<ul class="creami-all">${lines.map(l => `<li dir="auto">${escapeHtml(l)}</li>`).join('')}</ul>
+    ${per ? `<p class="creami-per">${CREAMI_WORDS.perPint(bigNumber(per.kcal), bigNumber(per.protein))}${
+      creamiCounted(draft, base) ? '' : ' (חלקי)'}</p>` : ''}`;
+}
+
+function creamiFlavorHtml(draft) {
+  return `<section class="creami-flavor">
+    <span class="field-label">${CREAMI_WORDS.base}</span>
+    <input type="hidden" data-key="creamiBase" value="${escapeHtml(draft.creamiBase || '')}">
+    <div class="meal-chips" id="creami-base-chips">${creamiBaseChipsHtml(creamiPageBases, draft.creamiBase || '')}</div>
+    <span class="field-label">${CREAMI_WORDS.allIngredients}</span>
+    <div id="creami-all">${creamiAllListHtml(draft)}</div>
+  </section>`;
+}
+
+// The editor's fields for a Creami recipe: a flavor's ingredients are only its extras
+function creamiFields(fields, draft) {
+  if (!isCreamiFlavor('recipes', draft)) return fields;
+  return fields.map(f => (f.key === 'ingredients' ? { ...f, label: CREAMI_WORDS.extrasField } : f));
+}
+
+function creamiPickTitle(draft) {
+  return isCreamiBase('recipes', draft) ? CREAMI_WORDS.pickBase : CREAMI_WORDS.pickExtras;
+}
+
+function setupCreamiFlavor(form, editor) {
+  const section = form.querySelector('.creami-flavor');
+  if (!section) return;
+  const redraw = () => { form.querySelector('#creami-all').innerHTML = creamiAllListHtml(editor.draft); };
+  section.addEventListener('click', event => {
+    const chip = event.target.closest('[data-creami-pick-base]');
+    if (!chip) return;
+    section.querySelectorAll('[data-creami-pick-base]').forEach(b => b.classList.toggle('selected', b === chip));
+    const box = section.querySelector('[data-key="creamiBase"]');
+    box.value = chip.dataset.creamiPickBase;
+    haptic(5);
+    box.dispatchEvent(new Event('input', { bubbles: true }));   // saved like typing (setupItemScreen)
+    redraw();
+  });
+  // After the editor's own handler has put the typing in the draft
+  form.addEventListener('input', () => setTimeout(redraw, 0));
+  form.addEventListener('food-picked', redraw);   // products picked or weighed (mealpicker.js)
+}

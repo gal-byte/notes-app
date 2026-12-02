@@ -339,7 +339,8 @@ async function foodScreen() {
   // ארוחות has no row of its own (2026-11-26): the small "N ארוחות היום" chip next to the photo opens it
   const rows = [];
   rows.push(row('#/group/recipes', findGroup('recipes'), HUB_WORDS.recipes, recipes.length || ''));
-  rows.push(row('#/creami', { icon: 'star', tint: 'pink' }, CREAMI_WORDS.title, creami.length || ''));
+  const flavors = creami.filter(item => !isCreamiBase('recipes', item)).length;
+  rows.push(row('#/creami', { icon: 'star', tint: 'pink' }, CREAMI_WORDS.title, flavors || ''));
   if (shop) rows.push(row(`#/item/${shop.id}`, { icon: 'cart', tint: 'amber' }, HUB_WORDS.shopping, HUB_WORDS.toBuy(openToBuy)));
   if (kitchen) rows.push(row(`#/item/${kitchen.id}`, { icon: 'home', tint: 'teal' }, HUB_WORDS.kitchen,
     HUB_WORDS.items(shopLines(kitchen.text).length)));

@@ -166,6 +166,7 @@ function setupMealPicker(form, editor, saveSoon) {
       if (textBox) { textBox.value = editor.draft.text; autoGrow(textBox); }
     }
     box.querySelector('#pick-items').innerHTML = pickItemsHtml(editor.draft.foodItems);
+    form.dispatchEvent(new Event('food-picked'));   // a Creami flavor's numbers redraw (creami.js)
     saveSoon();
   }
 
@@ -255,6 +256,7 @@ function setupMealPicker(form, editor, saveSoon) {
       const textBox = form.querySelector('textarea[data-key="text"]');
       if (textBox) { textBox.value = editor.draft.text; autoGrow(textBox); }
     }
+    form.dispatchEvent(new Event('food-picked'));
     saveSoon();
   });
 

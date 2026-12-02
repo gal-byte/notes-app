@@ -354,8 +354,7 @@ function setupHome() {
 // group, what you type goes into that group.
 // ============================================================
 
-// addFields: added to what's saved in fixedGroup (#/creami adds the tag קרימי)
-function setupAddBar(fixedGroup, addFields = null, placeholder = '') {
+function setupAddBar(fixedGroup) {
   const bar = document.getElementById('addbar');
   const textBox = document.getElementById('quick-text');
   const guessChip = document.getElementById('guess-chip');
@@ -364,8 +363,7 @@ function setupAddBar(fixedGroup, addFields = null, placeholder = '') {
   bar.hidden = false;
   document.body.classList.add('with-addbar');
   textBox.value = '';
-  textBox.placeholder = placeholder || (fixedGroup ? TEXT.addPlaceholderIn(findGroup(fixedGroup).name) : TEXT.addPlaceholder);
-  const withAdded = (group, fields) => (addFields && group === fixedGroup ? { ...fields, ...addFields } : fields);
+  textBox.placeholder = fixedGroup ? TEXT.addPlaceholderIn(findGroup(fixedGroup).name) : TEXT.addPlaceholder;
   picker.innerHTML = GROUPS.map(group =>
     `<button type="button" class="chip" data-group="${group.id}">${groupTitle(group)}</button>`).join('');
   let chosenGroup = fixedGroup || null;
@@ -380,8 +378,7 @@ function setupAddBar(fixedGroup, addFields = null, placeholder = '') {
       chosenGroup = fixedGroup || null;
       return;
     }
-    const { group, fields: guessed } = analyzeQuickAdd(textBox.value, chosenGroup);
-    const fields = withAdded(group, guessed);
+    const { group, fields } = analyzeQuickAdd(textBox.value, chosenGroup);
     guessChip.innerHTML = `${groupLabel(group, fields)} ${icon('chevron', 'inline down')}`;
     guessChip.hidden = false;
     // A link that isn't going to recipes: offer to make a recipe from it
@@ -421,8 +418,7 @@ function setupAddBar(fixedGroup, addFields = null, placeholder = '') {
   bar.onsubmit = async event => {
     event.preventDefault();
     if (!textBox.value.trim()) return;
-    const { group, fields: typed } = analyzeQuickAdd(textBox.value, chosenGroup);
-    const fields = withAdded(group, typed);
+    const { group, fields } = analyzeQuickAdd(textBox.value, chosenGroup);
     textBox.value = '';
     chosenGroup = fixedGroup || null;
     updateGuess();
@@ -499,10 +495,9 @@ async function buildScreen(page, id, extra) {
     return { title: HUB_WORDS.title, html: await foodScreen(), back: '#/home', addTo: mealsGroup()?.id,
              setup: setupFoodHub };
   }
-  // "#/creami": the Ninja Creami recipes (creami.js); the box at the bottom adds one
+  // "#/creami": the Ninja Creami flavors as tiles; the "+" tile adds one (creami.js)
   if (page === 'creami') {
-    return { title: CREAMI_WORDS.title, html: await creamiScreen(), back: '#/food', addTo: 'recipes',
-             addFields: { tags: CREAMI_TAG }, addPlaceholder: CREAMI_WORDS.placeholder };
+    return { title: CREAMI_WORDS.title, html: await creamiScreen(), back: '#/food' };
   }
   if (page === 'group' && groupExists(id)) {
     const group = findGroup(id);
@@ -645,7 +640,7 @@ async function showScreen(quiet = false) {
   if (screen.back) backButton.href = screen.back;
 
   if (screen.addTo !== undefined) {
-    if (!quiet) setupAddBar(screen.addTo, screen.addFields, screen.addPlaceholder);
+    if (!quiet) setupAddBar(screen.addTo);
   } else {
     hideAddBar();
   }
