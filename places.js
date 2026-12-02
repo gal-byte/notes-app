@@ -57,7 +57,7 @@ function placeFieldHtml(field, place) {
   return `
     <div class="place-field">
       <label class="prop">
-        ${icon('pin')}
+        ${icon('pin')}<span class="prop-name">${TEXT.placePlaceholder}</span>
         <input type="text" class="prop-input" data-place dir="auto" autocomplete="off"
                value="${escapeHtml(place?.name || '')}" placeholder="${TEXT.placePlaceholder}">
         ${place ? `<button type="button" class="icon-button small" data-place-clear aria-label="${TEXT.placeClear}">${icon('x')}</button>` : ''}

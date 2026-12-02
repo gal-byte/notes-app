@@ -281,7 +281,7 @@ a.row:active, button.row:active { background: var(--fill); }
 }
 .chip {
   flex-shrink: 0;
-  padding: 5px 13px;
+  padding: 8px 14px;   /* about 36px tall: easy to tap */
   font-size: 14px; font-weight: 450; white-space: nowrap;
   color: var(--muted); background: var(--fill);
   border: none; border-radius: 999px;
@@ -324,6 +324,11 @@ a.row:active, button.row:active { background: var(--fill); }
   background: none; border: none; outline: none; resize: none;
 }
 .addbar textarea::placeholder { color: var(--faint); }
+/* No hint text in empty boxes anywhere: calmer screens */
+::placeholder { color: transparent !important; }
+/* An empty dir="auto" box would count as left-to-right, so the cursor sat on the left.
+   While it's empty it reads right-to-left; typed English still flips it (dir="auto"). */
+input[dir="auto"]:placeholder-shown, textarea[dir="auto"]:placeholder-shown { direction: rtl; }
 .send-button {
   display: flex; align-items: center; justify-content: center; flex-shrink: 0;
   width: 38px; height: 38px; padding: 0;
@@ -448,7 +453,7 @@ input[type="date"].prop-input::-webkit-calendar-picker-indicator { display: none
 
 .stars { display: flex; margin-inline-start: auto; }
 .stars button {
-  padding: 0 2px; font-size: 24px; line-height: 1;
+  padding: 8px 3px; font-size: 24px; line-height: 1;
   color: var(--line); background: none; border: none;
   transition: color .15s, transform .15s var(--ease);
 }
@@ -627,7 +632,8 @@ input[type="date"].prop-input::-webkit-calendar-picker-indicator { display: none
 .recipe-table td.rt-step { background: var(--fill); min-width: 4.5em; max-width: 9em; }
 .recipe-table td.rt-gap { border: none; }
 .recipe-table-problems { margin: 0; padding: 2px var(--side); font-size: 13px; color: var(--muted); }
-.recipe-table-edit summary { padding-inline: var(--side); }
+/* (.reel-more's "padding: 4px 0" comes later in this file and pushed the arrow to the screen edge) */
+.reel-more.recipe-table-edit summary { padding-inline: var(--side); }
 
 /* Voice memos (voice.js) */
 .voice-field { margin-bottom: 8px; }
@@ -679,8 +685,9 @@ input[type="date"].prop-input::-webkit-calendar-picker-indicator { display: none
 .field-hint { min-height: 1em; margin: 0; font-size: 14px; color: var(--muted); }
 #form-message { color: var(--danger); }
 .icon-picker { display: flex; flex-direction: column; gap: 14px; }
-.tint-choices { display: flex; flex-wrap: wrap; gap: 10px; }
-.tint-choice { width: 28px; height: 28px; padding: 0; border: none; border-radius: 50%; background: var(--g); }
+/* 10 colors as two even rows of five (one row of ten doesn't fit a phone) */
+.tint-choices { display: grid; grid-template-columns: repeat(5, 36px); gap: 12px 16px; }
+.tint-choice { width: 36px; height: 36px; padding: 0; border: none; border-radius: 50%; background: var(--g); }
 .tint-choice.selected { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--g); }
 .icon-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 4px; }
 .icon-choice {
@@ -741,6 +748,9 @@ mark { padding: 0 1px; color: inherit; background: rgba(240, 184, 40, .35); bord
 }
 .cal-day.journal-filled { color: #1b1a18; font-weight: 700; }
 .cal-day.journal-filled .cal-dots i { background: #1b1a18; }
+/* A journal day without a score has no color behind it: keep the normal text color so it stays readable in dark mode */
+.cal-day.journal-filled:not([class*="tier-"]) { color: var(--text); }
+.cal-day.journal-filled:not([class*="tier-"]) .cal-dots i { background: #d99a06; }
 .cal-photo {
   position: absolute; inset: 3px; width: calc(100% - 6px); height: calc(100% - 6px);
   object-fit: cover; border-radius: 7px; background: var(--fill);
@@ -770,7 +780,7 @@ mark { padding: 0 1px; color: inherit; background: rgba(240, 184, 40, .35); bord
 .week-dot.none { visibility: hidden; }
 .week-day.selected .week-dot { background: var(--bg); }
 .week-open {
-  display: flex; justify-content: center; margin: 2px auto 0; width: 64px; height: 24px;
+  display: flex; justify-content: center; align-items: center; margin: 0 auto -6px; width: 64px; height: 36px;
   color: var(--faint); border-radius: 12px;
 }
 .week-open:active { background: var(--fill); }
@@ -855,7 +865,7 @@ a.journal-food span + span { color: var(--muted); }
 .icon.pinned { width: 14px; height: 14px; margin-inline-end: 4px; vertical-align: -1px; color: var(--accent); }
 .list-tools { display: flex; justify-content: flex-end; padding: 0 var(--side) 6px; }
 .sort-button {
-  display: inline-flex; align-items: center; gap: 5px; padding: 4px 2px;
+  display: inline-flex; align-items: center; gap: 5px; padding: 10px 4px; margin: -6px -2px;
   font: inherit; font-size: 13px; color: var(--muted); background: none; border: none; cursor: pointer;
 }
 .sort-button .icon.inline { width: 15px; height: 15px; }
@@ -949,7 +959,7 @@ a.journal-food span + span { color: var(--muted); }
 .target-bar.over .target-fill { background: var(--star); }
 .target-bar.over .target-text { color: var(--star); }
 .target-bar.reached .target-text { color: var(--accent); }
-.target-edit { padding: 0; font-size: 13px; }
+.target-edit { padding: 10px 6px; margin: -10px -6px; font-size: 13px; }
 .target-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .target-form label { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--muted); }
 .target-form input { width: 5.5em; padding: 6px 8px; font: inherit; color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: 8px; }
