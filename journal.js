@@ -568,7 +568,7 @@ function setupJournalEditor(form, editor, saveSoon) {
       draft.date = savedDate;
       event.target.value = savedDate || '';
       showToast(JOURNAL_WORDS.dateTaken);
-      location.replace(`#/item/${other.id}`);
+      replaceScreen(`#/item/${other.id}`);
       return;
     }
     savedDate = iso;

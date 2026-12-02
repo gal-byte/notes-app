@@ -273,17 +273,33 @@ function creamiSheetButtons(save) {
     </span>`;
 }
 
+// An open sheet is one step in the history (same address), so the phone's back
+// button closes it instead of leaving the page.
 function openCreamiSheet(html) {
   const sheet = document.getElementById('creami-sheet');
   if (!sheet) return;
   sheet.innerHTML = html;
   sheet.hidden = false;
+  if (!history.state?.sheet) history.pushState({ ...history.state, sheet: true }, '');
   sheet.querySelector('input[type=text]')?.focus();
 }
 
-function closeCreamiSheet() {
+function hideCreamiSheet() {
   const sheet = document.getElementById('creami-sheet');
   if (sheet) { sheet.hidden = true; sheet.innerHTML = ''; }
+}
+
+function closeCreamiSheet() {
+  hideCreamiSheet();
+  if (history.state?.sheet) history.back();   // take the sheet's step away again
+}
+
+window.addEventListener('popstate', () => {
+  if (!history.state?.sheet) hideCreamiSheet();
+});
+
+function creamiSheetOpen() {
+  return !!document.querySelector('#creami-sheet:not([hidden])');
 }
 
 async function openCreamiAte(flavorId) {

@@ -1082,7 +1082,7 @@ function setupItemScreen() {
       const created = await addItem(editor.group, draft);
       editor.id = created.id;
       // Change the address quietly (unless this save happened while leaving)
-      if (location.hash.startsWith('#/new/')) history.replaceState(null, '', `#/item/${created.id}`);
+      if (location.hash.startsWith('#/new/')) quietAddress(`#/item/${created.id}`);
     } else {
       await updateItem(editor.id, { ...draft, group: editor.group });
     }
@@ -1236,13 +1236,14 @@ function setupItemScreen() {
     }
 
     if (event.target.closest('#delete-button')) {
-      if (!editor.id) { history.back(); return; }  // never saved → just leave
+      if (!editor.id) { leaveScreen(backFor(editor.group, editor.draft)); return; }  // never saved → just leave
       if (!confirm(TEXT.confirmDelete)) return;
       clearTimeout(timer);
       await saving;
+      const back = backFor(editor.group, editor.draft);   // a Creami recipe goes back to קרימי
       await deleteItem(editor.id);
       flushEditor = null;
-      location.replace(`#/group/${editor.group}`);
+      leaveScreen(back);
     }
   });
 
@@ -1274,8 +1275,8 @@ function setupItemScreen() {
   document.getElementById('group-select')?.addEventListener('change', async event => {
     editor.group = event.target.value;
     if (editor.id) await saveNow();
-    else history.replaceState(null, '', `#/new/${editor.group}`);
-    document.getElementById('back-button').href = `#/group/${editor.group}`;
+    else quietAddress(`#/new/${editor.group}`);
+    document.getElementById('back-button').href = backFor(editor.group, editor.draft);
     document.getElementById('screen').innerHTML = editorHtml();
     setupItemScreen();
   });

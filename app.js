@@ -519,7 +519,7 @@ async function buildScreen(page, id, extra) {
   // "#/meal" (the app icon's shortcut "מה אכלתי"): a new note in ארוחות, the photo button waiting (food.js)
   if (page === 'meal' && mealsGroup()) {
     const meals = mealsGroup().id;
-    history.replaceState(null, '', `#/new/${meals}`);
+    quietAddress(`#/new/${meals}`);
     return { title: '', html: newItemScreen(meals), back: `#/group/${meals}`, actions: pinButtonHtml(),
              setup: () => { setupItemScreen(); askForMealPhoto(); } };
   }
@@ -546,14 +546,14 @@ async function buildScreen(page, id, extra) {
   // Marks the movie as seen (adds it if it isn't in the list), then opens it with the stars waiting.
   if (page === 'watched') {
     const item = await markMovieWatched(id, extra, location.hash.split('/').slice(4).join('/'));
-    history.replaceState(null, '', `#/item/${item.id}`);
+    quietAddress(`#/item/${item.id}`);
     const html = await itemScreen(item.id);
     return { title: '', html, back: '#/group/movies',
              setup: () => { setupItemScreen(); highlightStars(); } };
   }
   if (page === 'item') {
     const html = await itemScreen(id);
-    if (html) return { title: '', html, back: isCreamiRecipe(editor.group, editor.draft) ? '#/creami' : `#/group/${editor.group}`,
+    if (html) return { title: '', html, back: backFor(editor.group, editor.draft),
                        setup: setupItemScreen, actions: pinButtonHtml() };
   }
   // Anything unknown (or no hash at all) → home. "#/add" focuses the box.
@@ -569,7 +569,7 @@ async function buildScreen(page, id, extra) {
       if (id) {
         try { box.value = decodeURIComponent(id); } catch { box.value = id; }
         box.dispatchEvent(new Event('input', { bubbles: true }));
-        history.replaceState(null, '', '#/add');   // so going back doesn't add it twice
+        quietAddress('#/add');   // so going back doesn't add it twice
       }
       box.focus();
     },
@@ -603,11 +603,14 @@ function highlightStars() {
 // Counts screen changes. If you tap quickly, an older screen
 // that's still loading must not replace the newer one.
 let latestScreen = 0;
+let changingScreen = false;   // a move to another screen is still loading
 
 // quiet = redraw the same screen in place (after adding, or a sync
 // from another device): no animation and no jump to the top.
 async function showScreen(quiet = false) {
+  if (changingScreen) quiet = false;   // a quiet redraw taking over a move is still that move
   const thisScreen = ++latestScreen;
+  if (!quiet) { screenReady = false; changingScreen = true; }   // the old screen's scrolling isn't saved under the new one
 
   // Save any unsaved typing on the item screen we're leaving
   if (flushEditor) {
@@ -623,6 +626,7 @@ async function showScreen(quiet = false) {
   const screen = await buildScreen(page, id, extra);
 
   if (thisScreen !== latestScreen) return;  // a newer screen took over
+  changingScreen = false;
 
   document.getElementById('screen-title').textContent = screen.title;
   document.getElementById('topbar-actions').innerHTML = screen.actions || '';
@@ -645,7 +649,9 @@ async function showScreen(quiet = false) {
     hideAddBar();
   }
 
-  window.scrollTo(0, quiet ? scrollY : 0);
+  if (quiet) window.scrollTo(0, scrollY);
+  else restoreScroll();
+  screenReady = true;
   oldPhotoUrls.forEach(url => URL.revokeObjectURL(url));
 
   setupFilters();
@@ -653,21 +659,100 @@ async function showScreen(quiet = false) {
   fillJournalPhotos(screenBox);
 }
 
-// The back arrow: go back like the phone's back button, but if
-// the app was opened straight on this screen, go to the arrow's address.
-let movedInsideApp = false;
-document.getElementById('back-button').addEventListener('click', event => {
-  if (movedInsideApp) {
-    event.preventDefault();
-    history.back();
+// ---------- Where you are (history) ----------
+// Every history entry of the app carries { d, k } in history.state:
+//   d – how many app screens are behind it (0 = the app was opened straight on it,
+//       e.g. Android reopened the app on a recipe after closing it in the background)
+//   k – its key for remembering how far down you had scrolled
+// The back arrow goes back like the phone's back button when there is an app
+// screen behind; otherwise it REPLACES this screen with its own address. (Adding
+// a new entry there made the phone's back button return to the screen you left.)
+let screenDepth = 0;
+let replacingScreen = false;
+
+const newScreenKey = () => Math.random().toString(36).slice(2, 10);
+
+// Leave this screen for another one without leaving a step behind it
+function replaceScreen(hash) {
+  if (location.hash === hash) { showScreen(); return; }   // no hashchange would come
+  replacingScreen = true;
+  location.replace(hash);
+}
+
+// Change the address without a new step (keeps the entry's depth and scroll key)
+function quietAddress(hash) {
+  history.replaceState(history.state, '', hash);
+}
+
+function canGoBack() {
+  return (history.state?.d || 0) > 0;
+}
+
+// Where a note's back arrow (and deleting it) leads: a Creami recipe to its own page
+function backFor(group, draft) {
+  return isCreamiRecipe(group, draft) ? '#/creami' : `#/group/${group}`;
+}
+
+// Leave a note's screen: back where you came from, or to its list
+function leaveScreen(fallback) {
+  if (canGoBack()) history.back();
+  else replaceScreen(fallback);
+}
+
+// How far down each screen was, so going back lands where you were
+// (kept for this visit only; sessionStorage outlives Android reloading the app)
+history.scrollRestoration = 'manual';
+let scrollPlaces = {};
+try { scrollPlaces = JSON.parse(sessionStorage.getItem('scrollPlaces') || '{}'); } catch { /* start fresh */ }
+let screenReady = false;
+let scrollHoldUntil = 0;   // while a restore waits for photos, a too-short page's scroll isn't saved
+let scrollSaveTimer = null;
+window.addEventListener('scroll', () => {
+  const key = history.state?.k;
+  if (!screenReady || !key || Date.now() < scrollHoldUntil) return;
+  scrollPlaces[key] = Math.round(window.scrollY);
+  clearTimeout(scrollSaveTimer);
+  scrollSaveTimer = setTimeout(() => {
+    const keys = Object.keys(scrollPlaces);
+    if (keys.length > 100) keys.slice(0, keys.length - 100).forEach(k => delete scrollPlaces[k]);
+    try { sessionStorage.setItem('scrollPlaces', JSON.stringify(scrollPlaces)); } catch { /* not important */ }
+  }, 250);
+}, { passive: true });
+
+// A screen just drawn: back where you were on it, or the top for a new one.
+// Photos can still be loading and make the page too short; then try once more.
+function restoreScroll() {
+  const y = scrollPlaces[history.state?.k] || 0;
+  window.scrollTo(0, y);
+  if (y && window.scrollY < y - 2) {
+    scrollHoldUntil = Date.now() + 400;
+    setTimeout(() => window.scrollTo(0, y), 350);
   }
+}
+
+document.getElementById('back-button').addEventListener('click', event => {
+  event.preventDefault();
+  const target = event.currentTarget.getAttribute('href');
+  if (canGoBack()) history.back();
+  else replaceScreen(target);
 });
 
 // Draw the right screen now, and every time the address changes
 window.addEventListener('hashchange', () => {
-  movedInsideApp = true;
+  if (replacingScreen || !history.state) {
+    // A new entry (a tapped link) is one deeper; a replaced one keeps its place
+    const d = replacingScreen ? screenDepth : screenDepth + 1;
+    history.replaceState({ d, k: newScreenKey() }, '');
+  }
+  replacingScreen = false;
+  screenDepth = history.state.d || 0;
   showScreen();
 });
+
+if (!history.state) history.replaceState({ d: 0, k: newScreenKey() }, '');
+screenDepth = history.state.d || 0;
+// Reopened on an open Creami sheet's step: the sheet is gone, so drop its step
+if (history.state.sheet) history.back();
 
 // Load your own groups first, then draw the first screen
 loadGroups().then(() => showScreen());

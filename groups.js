@@ -97,8 +97,8 @@ function setupGroupSettings() {
 
   // Leave this screen: back to where you came from, or to the group
   function leave(groupId) {
-    if (movedInsideApp && id) history.back();
-    else location.replace(groupId ? `#/group/${groupId}` : '#/groups');
+    if (canGoBack() && id) history.back();
+    else replaceScreen(groupId ? `#/group/${groupId}` : '#/groups');
   }
 
   // Pick an icon or a color
@@ -141,7 +141,7 @@ function setupGroupSettings() {
       for (const item of items) await updateItem(item.id, { group: 'inbox' });
       await deleteCustomGroup(id);
       await loadGroups();
-      location.replace('#/groups');
+      replaceScreen('#/groups');
     }
   });
 
@@ -174,7 +174,7 @@ function setupGroupSettings() {
       const newId = 'g-' + crypto.randomUUID().slice(0, 8);
       await saveCustomGroup({ id: newId, name, ...looks, shortcut, order: highest + 1, updatedAt: Date.now() });
       await loadGroups();
-      location.replace(`#/group/${newId}`);
+      replaceScreen(`#/group/${newId}`);
     }
   });
 }

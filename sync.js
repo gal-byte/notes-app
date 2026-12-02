@@ -144,6 +144,7 @@ async function runSync() {
 function redrawAfterSync() {
   const page = location.hash.replace('#/', '').split('/')[0];
   if (['item', 'new', 'group-settings', 'add'].includes(page)) return;
+  if (creamiSheetOpen()) return;   // don't wipe a Creami form you're filling in
   showScreen(true);
 }
 
