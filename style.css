@@ -1053,7 +1053,18 @@ a.journal-food span + span { color: var(--muted); }
 .creami-tile.with-photo .creami-icon { display: none; }
 .creami-portions { align-items: center; font-size: 14px; color: var(--muted); }
 .creami-portions .chip { min-width: 44px; }
-/* A flavor's page: its base and every ingredient together */
-.creami-flavor { display: flex; flex-direction: column; gap: 8px; padding: 4px 0 12px; }
-.creami-all { margin: 0; padding-inline-start: 20px; line-height: 1.7; }
-.creami-per { margin: 0; font-size: 14px; color: var(--muted); }
+/* A flavor's (or base's) page: name, the pint's numbers, base, one ingredient list, steps; the rest folded */
+.creami-summary { margin: -4px 0 14px; padding: 0 var(--side); font-size: 15px; font-weight: 600; color: var(--muted); }
+.creami-summary-empty { font-weight: 400; font-size: 14px; color: var(--faint); }
+.creami-partial { font-weight: 400; }
+.creami-flavor { display: flex; flex-direction: column; gap: 6px; padding: 0 var(--side) 6px; }
+.creami-base-pick summary { display: flex; align-items: baseline; gap: 10px; padding: 6px 0 10px; cursor: pointer; list-style: none; }
+.creami-base-pick summary::-webkit-details-marker { display: none; }
+.creami-base-name { font-size: 16px; font-weight: 600; color: var(--text); }
+.creami-change { margin-inline-start: auto; font-size: 14px; color: var(--accent); }
+.creami-base-pick[open] .creami-change { visibility: hidden; }
+.creami-base-pick .meal-chips { padding-bottom: 8px; }
+.creami-base-lines { margin: 0; padding: 0; list-style: none; line-height: 1.65; color: var(--muted); }
+.creami-extras textarea { padding: 0 0 8px; }
+.creami-more { margin-top: 18px; }
+.creami-more > summary { margin: 0 var(--side); padding: 14px 0; border-top: 1px solid var(--line); cursor: pointer; color: var(--muted); font-size: 15px; }

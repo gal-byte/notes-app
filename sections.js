@@ -841,7 +841,8 @@ function photoFieldInner(blob) {
 function editorHtml() {
   const { group, draft } = editor;
   if (group === 'journal') return journalEditorHtml(draft);
-  const fields = group === 'recipes' ? creamiFields(fieldsFor(group), draft) : fieldsFor(group);
+  if (isCreamiRecipe(group, draft)) return creamiEditorHtml(draft);   // its own calm page (creami.js)
+  const fields = fieldsFor(group);
   const title = fields.filter(f => f.type === 'title').map(f => fieldHtml(f, draft[f.key])).join('');
   const props = fields.filter(f => !['title', 'textarea', 'photo'].includes(f.type)).map(f => fieldHtml(f, draft[f.key])).join('');
   const photo = fields.filter(f => f.type === 'photo').map(f => fieldHtml(f, draft[f.key])).join('');
@@ -872,8 +873,7 @@ function editorHtml() {
       ${group === 'movies' || group === 'shows' ? posterHead(editor.id, title) : title}
       ${draft.draft ? `<div class="draft-line">${DRAFT_BADGE}</div>` : ''}
       ${claudeTask ? `<div class="claude-run-line"><button type="button" class="pill-button approve" id="claude-button">▶ ${ASK_CLAUDE_WORDS.runNow}</button></div>` : ''}
-      ${isMealsGroup(group) ? mealPickerHtml(draft) : isCreamiRecipe(group, draft) ? mealPickerHtml(draft, creamiPickTitle(draft)) : ''}
-      ${isCreamiFlavor(group, draft) ? creamiFlavorHtml(draft) : ''}
+      ${isMealsGroup(group) ? mealPickerHtml(draft) : ''}
       ${group === 'reels' ? reelHtml(draft) : ''}
       ${group === 'recipes' && (draft.url || draft.cover) ? recipeLinkHtml(draft) : ''}
       <div class="props">
@@ -1290,7 +1290,7 @@ function setupItemScreen() {
   if (editor.group === 'journal') setupJournalEditor(form, editor, saveSoon);
   if (isShoppingList(editor.group, editor.draft)) setupShopList(form);
   if (isMealsGroup(editor.group) || isCreamiRecipe(editor.group, editor.draft)) setupMealPicker(form, editor, saveSoon);
-  if (isCreamiFlavor(editor.group, editor.draft)) setupCreamiFlavor(form, editor);
+  if (isCreamiRecipe(editor.group, editor.draft)) setupCreamiPage(form, editor);
   if (editor.group === 'movies' || editor.group === 'shows') {
     editor.seenBefore = !!editor.id && isSeen(editor.draft);
     markWatchDate(editor.draft, form);   // the "מתי ראיתי" row only once it's seen

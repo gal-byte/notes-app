@@ -54,8 +54,12 @@ const CREAMI_WORDS = {
   extrasHint: 'מצרך בכל שורה, למשל: 2 כפות קקאו',
   baseIngredients: 'המצרכים',
   baseIngredientsHint: 'מצרך בכל שורה, למשל: 400 מ״ל חלב',
-  extrasField: 'מצרכים נוספים (מעבר לבסיס)',
-  allIngredients: 'כל המצרכים',
+  allIngredients: 'מצרכים',
+  change: 'החלפה',
+  more: 'חישוב קלוריות ועוד',
+  pints: 'כמה פיינטים יוצא',
+  noNumbers: 'עוד אין קלוריות. אפשר להוסיף מוצרים למטה, ב"חישוב קלוריות ועוד".',
+  partial: '(חלקי)',
   fromBase: name => `מהבסיס "${name}"`,
   baseGone: 'הבסיס נמחק',
   save: 'שמירה',
@@ -118,11 +122,6 @@ function creamiPerPint(flavor, base) {
   const items = creamiPintItems(flavor, base);
   if (!items.length) return null;
   return itemsTotal(items);
-}
-
-// Every ingredient of the flavor: the base's lines (for one pint's worth) then its own
-function creamiAllIngredients(flavor, base) {
-  return [...(base ? creamiLines(base.ingredients) : []), ...creamiLines(flavor.ingredients)];
 }
 
 // The meal for "אכלתי": { title, text, foodItems? }
@@ -405,9 +404,11 @@ document.addEventListener('submit', async event => {
   }
 });
 
-// ---------- A flavor's page ----------
-// Above its fields: the base (chips to change it) and every ingredient together. The flavor's own
-// ingredients field is labeled "מצרכים נוספים"; the list redraws as you type there.
+// ---------- A flavor's (or base's) page ----------
+// Kept calm (2026-12-02, "very cluttered for no reason"): the name, one line with the
+// pint's numbers, the base as one line (tap to change), the ingredients as one list
+// (the base's lines dimmed, then the flavor's own box), the steps. The product picker
+// for the numbers, photo, recording, tags and group fold away under "עוד".
 
 let creamiPageBases = [];
 
@@ -415,49 +416,102 @@ async function loadCreamiPage(item) {
   creamiPageBases = isCreamiFlavor(item.group, item) ? (await creamiAll()).bases : [];
 }
 
-function creamiAllListHtml(draft) {
-  const base = creamiPageBases.find(b => b.id === draft.creamiBase) || null;
-  const per = creamiPerPint(draft, base);
-  const lines = creamiAllIngredients(draft, base);
-  const gone = draft.creamiBase && !base ? `<p class="field-hint">${CREAMI_WORDS.baseGone}</p>` : '';
-  return `${gone}<ul class="creami-all">${lines.map(l => `<li dir="auto">${escapeHtml(l)}</li>`).join('')}</ul>
-    ${per ? `<p class="creami-per">${CREAMI_WORDS.perPint(bigNumber(per.kcal), bigNumber(per.protein))}${
-      creamiCounted(draft, base) ? '' : ' (חלקי)'}</p>` : ''}`;
+const creamiPageBase = draft => creamiPageBases.find(b => b.id === draft.creamiBase) || null;
+
+// "פיינט: 354 קל׳ · 37 ג׳ חלבון" (a base: per pint of it), or a hint where to add numbers
+function creamiSummaryHtml(draft) {
+  const isBase = isCreamiBase('recipes', draft);
+  const base = isBase ? null : creamiPageBase(draft);
+  const per = isBase ? creamiPerPint({}, draft) : creamiPerPint(draft, base);
+  if (!per) return `<span class="creami-summary-empty">${CREAMI_WORDS.noNumbers}</span>`;
+  const partial = !isBase && !creamiCounted(draft, base) ? ` <span class="creami-partial">${CREAMI_WORDS.partial}</span>` : '';
+  return `${CREAMI_WORDS.perPint(bigNumber(per.kcal), bigNumber(per.protein))}${partial}`;
 }
 
-function creamiFlavorHtml(draft) {
-  return `<section class="creami-flavor">
-    <span class="field-label">${CREAMI_WORDS.base}</span>
-    <input type="hidden" data-key="creamiBase" value="${escapeHtml(draft.creamiBase || '')}">
-    <div class="meal-chips" id="creami-base-chips">${creamiBaseChipsHtml(creamiPageBases, draft.creamiBase || '')}</div>
-    <span class="field-label">${CREAMI_WORDS.allIngredients}</span>
-    <div id="creami-all">${creamiAllListHtml(draft)}</div>
-  </section>`;
+function creamiBaseLinesHtml(draft) {
+  const base = creamiPageBase(draft);
+  if (draft.creamiBase && !base) return `<p class="field-hint">${CREAMI_WORDS.baseGone}</p>`;
+  const lines = base ? creamiLines(base.ingredients) : [];
+  return lines.length ? `<ul class="creami-base-lines">${lines.map(l => `<li dir="auto">${escapeHtml(l)}</li>`).join('')}</ul>` : '';
 }
 
-// The editor's fields for a Creami recipe: a flavor's ingredients are only its extras
-function creamiFields(fields, draft) {
-  if (!isCreamiFlavor('recipes', draft)) return fields;
-  return fields.map(f => (f.key === 'ingredients' ? { ...f, label: CREAMI_WORDS.extrasField } : f));
+function creamiBaseNameHtml(draft) {
+  const base = creamiPageBase(draft);
+  return escapeHtml(base ? base.title : CREAMI_WORDS.noBase);
+}
+
+function creamiEditorHtml(draft) {
+  const fields = fieldsFor('recipes');
+  const field = key => fields.find(f => f.key === key);
+  const isBase = isCreamiBase('recipes', draft);
+  const groupOptions = GROUPS.map(g =>
+    `<option value="${g.id}" ${g.id === 'recipes' ? 'selected' : ''}>${groupTitle(g)}</option>`).join('');
+  const ingredients = isBase
+    ? fieldHtml({ ...field('ingredients'), label: CREAMI_WORDS.baseIngredients }, draft.ingredients)
+    : `<div class="creami-flavor">
+        <input type="hidden" data-key="creamiBase" value="${escapeHtml(draft.creamiBase || '')}">
+        <details class="creami-base-pick">
+          <summary><span class="field-label">${CREAMI_WORDS.base}</span>
+            <span class="creami-base-name" id="creami-base-name" dir="auto">${creamiBaseNameHtml(draft)}</span>
+            <span class="creami-change">${CREAMI_WORDS.change}</span></summary>
+          <div class="meal-chips">${creamiBaseChipsHtml(creamiPageBases, draft.creamiBase || '')}</div>
+        </details>
+        <span class="field-label">${CREAMI_WORDS.allIngredients}</span>
+        <div id="creami-base-lines">${creamiBaseLinesHtml(draft)}</div>
+        <label class="text-block creami-extras">
+          <textarea data-key="ingredients" dir="auto" rows="2" placeholder="${CREAMI_WORDS.extrasHint}">${escapeHtml(draft.ingredients)}</textarea></label>
+      </div>`;
+  return `
+    <form class="editor creami-editor" id="editor">
+      ${fieldHtml(field('title'), draft.title)}
+      ${draft.draft ? `<div class="draft-line">${DRAFT_BADGE}</div>` : ''}
+      <p class="creami-summary" id="creami-summary">${creamiSummaryHtml(draft)}</p>
+      ${ingredients}
+      ${isBase ? `<div class="props">${fieldHtml({ ...field('servings'), label: CREAMI_WORDS.pints, hint: '1' }, draft.servings)}</div>` : ''}
+      ${fieldHtml(field('steps'), draft.steps)}
+      <details class="creami-more">
+        <summary>${CREAMI_WORDS.more}</summary>
+        ${mealPickerHtml(draft, creamiPickTitle(draft))}
+        ${fieldHtml(field('photo'), draft.photo)}
+        ${voiceFieldHtml(draft.voices)}
+        <div class="props">
+          ${fieldHtml(field('tags'), draft.tags)}
+          <label class="prop">${groupBadge(findGroup('recipes'), 'tiny')}<span class="prop-name">${TEXT.moveToGroup}</span>
+            <select class="prop-input" id="group-select">${groupOptions}</select></label>
+        </div>
+      </details>
+      <div class="editor-actions">
+        <button type="button" class="text-button" id="share-button">${icon('share', 'inline')} ${TEXT.share}</button>
+        <button type="button" class="text-button" id="claude-button">${icon('sparkle', 'inline')} ${ASK_CLAUDE_WORDS.button}</button>
+        <button type="button" class="text-button danger" id="delete-button">${TEXT.deleteItem}</button>
+      </div>
+      ${noteDatesHtml(draft)}
+    </form>`;
 }
 
 function creamiPickTitle(draft) {
   return isCreamiBase('recipes', draft) ? CREAMI_WORDS.pickBase : CREAMI_WORDS.pickExtras;
 }
 
-function setupCreamiFlavor(form, editor) {
-  const section = form.querySelector('.creami-flavor');
-  if (!section) return;
-  const redraw = () => { form.querySelector('#creami-all').innerHTML = creamiAllListHtml(editor.draft); };
-  section.addEventListener('click', event => {
+function setupCreamiPage(form, editor) {
+  const redraw = () => {
+    const summary = form.querySelector('#creami-summary');
+    if (summary) summary.innerHTML = creamiSummaryHtml(editor.draft);
+    const lines = form.querySelector('#creami-base-lines');
+    if (lines) lines.innerHTML = creamiBaseLinesHtml(editor.draft);
+    const name = form.querySelector('#creami-base-name');
+    if (name) name.innerHTML = creamiBaseNameHtml(editor.draft);
+  };
+  form.querySelector('.creami-flavor')?.addEventListener('click', event => {
     const chip = event.target.closest('[data-creami-pick-base]');
     if (!chip) return;
-    section.querySelectorAll('[data-creami-pick-base]').forEach(b => b.classList.toggle('selected', b === chip));
-    const box = section.querySelector('[data-key="creamiBase"]');
+    form.querySelectorAll('[data-creami-pick-base]').forEach(b => b.classList.toggle('selected', b === chip));
+    const box = form.querySelector('[data-key="creamiBase"]');
     box.value = chip.dataset.creamiPickBase;
     haptic(5);
     box.dispatchEvent(new Event('input', { bubbles: true }));   // saved like typing (setupItemScreen)
-    redraw();
+    form.querySelector('.creami-base-pick').open = false;
+    setTimeout(redraw, 0);
   });
   // After the editor's own handler has put the typing in the draft
   form.addEventListener('input', () => setTimeout(redraw, 0));
