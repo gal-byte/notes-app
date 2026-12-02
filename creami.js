@@ -56,10 +56,11 @@ const CREAMI_WORDS = {
   baseIngredientsHint: 'מצרך בכל שורה, למשל: 400 מ״ל חלב',
   allIngredients: 'מצרכים',
   change: 'החלפה',
-  more: 'חישוב קלוריות ועוד',
+  more: 'מוצרים, תמונה ועוד',
   pints: 'כמה פיינטים יוצא',
-  noNumbers: 'עוד אין קלוריות. אפשר להוסיף מוצרים למטה, ב"חישוב קלוריות ועוד".',
-  partial: '(חלקי)',
+  kcalWord: 'קל׳',
+  proteinWord: 'ג׳ חלבון',
+  perPintWord: 'לפיינט',
   fromBase: name => `מהבסיס "${name}"`,
   baseGone: 'הבסיס נמחק',
   save: 'שמירה',
@@ -110,18 +111,35 @@ function creamiPintItems(flavor, base) {
   return [...(base ? scale(creamiFood(base), 1 / creamiPints(base)) : []), ...scale(creamiFood(flavor), 1)];
 }
 
-// Are the pint's numbers all known? (a base with products, and products for the flavor's extras)
-function creamiCounted(flavor, base) {
-  const baseOk = !base || creamiFood(base).length > 0;
-  const extrasOk = creamiFood(flavor).length > 0 || !creamiLines(flavor.ingredients).length;
-  return baseOk && extrasOk && (creamiFood(base).length + creamiFood(flavor).length) > 0;
+// Numbers typed on the page (the two boxes under the name): a whole pint's, or null
+function creamiTyped(recipe) {
+  const num = value => Number(String(value ?? '').replace(',', '.').match(/[\d.]+/)?.[0]) || 0;
+  const kcal = num(recipe?.calories);
+  return kcal > 0 ? { kcal, protein: num(recipe?.protein) } : null;
 }
 
-// One pint's numbers, or null when nothing is picked yet. A base alone: per pint of it.
+// A base without products but with typed numbers: those count for its pint
+const creamiBaseTyped = base => (base && !creamiFood(base).length ? creamiTyped(base) : null);
+
+// Are the pint's numbers all known? Typed ones, or a base and the flavor's extras with numbers
+function creamiCounted(flavor, base) {
+  if (creamiTyped(flavor)) return true;
+  const baseOk = !base || creamiFood(base).length > 0 || !!creamiBaseTyped(base);
+  const extrasOk = creamiFood(flavor).length > 0 || !creamiLines(flavor.ingredients).length;
+  return baseOk && extrasOk && !!creamiPerPint(flavor, base);
+}
+
+// One pint's numbers, or null when there are none yet. Typed numbers win (they're the whole pint);
+// otherwise the products (the base's share + the flavor's), plus a base's typed numbers. A base alone: per pint of it.
 function creamiPerPint(flavor, base) {
+  const typed = creamiTyped(flavor);
+  if (typed) return typed;
   const items = creamiPintItems(flavor, base);
-  if (!items.length) return null;
-  return itemsTotal(items);
+  const baseTyped = creamiBaseTyped(base);
+  if (!items.length && !baseTyped) return null;
+  const total = items.length ? itemsTotal(items) : { kcal: 0, protein: 0 };
+  if (!baseTyped) return total;
+  return { kcal: total.kcal + baseTyped.kcal, protein: Math.round((total.protein + baseTyped.protein) * 10) / 10 };
 }
 
 // The meal for "אכלתי": { title, text, foodItems? }
@@ -130,6 +148,12 @@ function creamiMeal(flavor, base, portion, mixins) {
   const words = CREAMI_WORDS.portion(portion);
   const title = `${CREAMI_MEAL_MARK} ${name} · ${words}`;
   const counted = creamiCounted(flavor, base);
+  if (counted && !mixins && (creamiTyped(flavor) || creamiBaseTyped(base))) {
+    // Typed numbers: the meal gets its "≈" line straight away (nothing for the server to estimate)
+    const per = creamiPerPint(flavor, base);
+    return { title, text: `${CREAMI_WORDS.fromRecipe(words, name)}\n≈ ${Math.round(per.kcal * portion)} קל׳ · ${
+      Math.round(per.protein * portion * 10) / 10} ג׳ חלבון` };
+  }
   if (counted && !mixins) {
     const foodItems = creamiPintItems(flavor, base).map(x => {
       const scaled = { ...x, grams: Math.round(x.grams * portion * 10) / 10 };
@@ -418,14 +442,33 @@ async function loadCreamiPage(item) {
 
 const creamiPageBase = draft => creamiPageBases.find(b => b.id === draft.creamiBase) || null;
 
-// "פיינט: 354 קל׳ · 37 ג׳ חלבון" (a base: per pint of it), or a hint where to add numbers
-function creamiSummaryHtml(draft) {
-  const isBase = isCreamiBase('recipes', draft);
-  const base = isBase ? null : creamiPageBase(draft);
-  const per = isBase ? creamiPerPint({}, draft) : creamiPerPint(draft, base);
-  if (!per) return `<span class="creami-summary-empty">${CREAMI_WORDS.noNumbers}</span>`;
-  const partial = !isBase && !creamiCounted(draft, base) ? ` <span class="creami-partial">${CREAMI_WORDS.partial}</span>` : '';
-  return `${CREAMI_WORDS.perPint(bigNumber(per.kcal), bigNumber(per.protein))}${partial}`;
+// The pint's numbers worked out from products (and the base), ignoring what's typed in the boxes
+function creamiWorkedOut(draft) {
+  const untyped = { ...draft, calories: '', protein: '' };
+  return isCreamiBase('recipes', draft) ? creamiPerPint({}, untyped) : creamiPerPint(untyped, creamiPageBase(draft));
+}
+
+// Two boxes under the name: a pint's calories and protein. Typed numbers count; empty boxes show
+// (in grey) what the products work out to, when there are any.
+function creamiNumbersHtml(draft) {
+  const auto = creamiWorkedOut(draft);
+  const box = (key, value, hint, word) => `<label class="creami-number">
+      <input type="text" inputmode="decimal" data-key="${key}" dir="ltr" value="${escapeHtml(value || '')}" placeholder="${hint}">
+      <span>${word}</span></label>`;
+  return `<div class="creami-numbers-edit">
+    ${box('calories', draft.calories, auto ? bigNumber(auto.kcal) : '—', CREAMI_WORDS.kcalWord)}
+    ${box('protein', draft.protein, auto ? bigNumber(auto.protein) : '—', CREAMI_WORDS.proteinWord)}
+    <span class="creami-per-word">${CREAMI_WORDS.perPintWord}</span>
+  </div>`;
+}
+
+// Only the grey hints change while you type (redrawing the boxes would close the keyboard)
+function creamiNumbersRefresh(form, draft) {
+  const auto = creamiWorkedOut(draft);
+  const kcal = form.querySelector('.creami-numbers-edit [data-key="calories"]');
+  const protein = form.querySelector('.creami-numbers-edit [data-key="protein"]');
+  if (kcal) kcal.placeholder = auto ? bigNumber(auto.kcal) : '—';
+  if (protein) protein.placeholder = auto ? bigNumber(auto.protein) : '—';
 }
 
 function creamiBaseLinesHtml(draft) {
@@ -465,7 +508,7 @@ function creamiEditorHtml(draft) {
     <form class="editor creami-editor" id="editor">
       ${fieldHtml(field('title'), draft.title)}
       ${draft.draft ? `<div class="draft-line">${DRAFT_BADGE}</div>` : ''}
-      <p class="creami-summary" id="creami-summary">${creamiSummaryHtml(draft)}</p>
+      ${creamiNumbersHtml(draft)}
       ${ingredients}
       ${isBase ? `<div class="props">${fieldHtml({ ...field('servings'), label: CREAMI_WORDS.pints, hint: '1' }, draft.servings)}</div>` : ''}
       ${fieldHtml(field('steps'), draft.steps)}
@@ -495,8 +538,7 @@ function creamiPickTitle(draft) {
 
 function setupCreamiPage(form, editor) {
   const redraw = () => {
-    const summary = form.querySelector('#creami-summary');
-    if (summary) summary.innerHTML = creamiSummaryHtml(editor.draft);
+    creamiNumbersRefresh(form, editor.draft);
     const lines = form.querySelector('#creami-base-lines');
     if (lines) lines.innerHTML = creamiBaseLinesHtml(editor.draft);
     const name = form.querySelector('#creami-base-name');
