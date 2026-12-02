@@ -282,6 +282,7 @@ if (/; wv\)/.test(navigator.userAgent)) {
   }).catch(() => {});
   let sent = 0;
   const error = text => { if (sent++ < 20) report({ error: String(text).slice(0, 500) }); };
+  window.reportDiag = extra => { if (sent++ < 20) report(extra); };   // caught errors worth seeing (journal photos)
   window.addEventListener('error', event => error(`${event.message} @ ${event.filename}:${event.lineno}`));
   window.addEventListener('unhandledrejection', event => error(event.reason?.stack || event.reason));
   window.addEventListener('load', () => report({ start: true }));

@@ -664,9 +664,14 @@ function setupJournalEditor(form, editor, saveSoon) {
     // You can pick several at once
     const room = JOURNAL_MAX_PHOTOS - (draft.photos || []).length;
     const files = [...input.files].slice(0, room);
+    const extra = input.files.length > room;
+    // Read every picked file before the first redraw: the redraw removes this input, and on
+    // Android the files of a removed input often can't be read any more (2026-12-02)
+    const picked = await Promise.all(files.map(file => readPicked(file, 'image/jpeg').catch(error => error)));
     let failed = null;
-    for (const file of files) {
+    for (const file of picked) {
       try {
+        if (file instanceof Error) throw file;
         const id = await addJournalPhoto(file);
         draft.photos = [...(draft.photos || []), id].slice(0, JOURNAL_MAX_PHOTOS);
         redrawPhotos();
@@ -675,9 +680,11 @@ function setupJournalEditor(form, editor, saveSoon) {
         failed = error;
       }
     }
-    if (failed) alert(`${TEXT.photoError}
+    if (failed) {
+      window.reportDiag?.({ error: `journal photo: ${failed?.name || ''} ${failed?.message || failed}` });
+      alert(`${TEXT.photoError}
 (${failed?.name || ''} ${failed?.message || failed})`);
-    else if (input.files.length > room) showToast(JOURNAL_WORDS.tooManyPhotos);
+    } else if (extra) showToast(JOURNAL_WORDS.tooManyPhotos);
   });
   photosBox.addEventListener('click', async event => {
     // Inside the phone app (APK): Android's own gallery, uploaded in the background
