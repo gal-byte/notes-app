@@ -145,7 +145,30 @@ function redrawAfterSync() {
   const page = location.hash.replace('#/', '').split('/')[0];
   if (['item', 'new', 'group-settings', 'add'].includes(page)) return;
   if (creamiSheetOpen()) return;   // don't wipe a Creami form you're filling in
+  // Typing in a box on the screen (search, a quick field...): redrawing now
+  // would throw the box away and close the phone keyboard. Wait until you leave it.
+  if (typingOnScreen()) {
+    if (!redrawWaiting) {
+      redrawWaiting = true;
+      document.addEventListener('focusout', function later() {
+        setTimeout(() => {
+          if (typingOnScreen()) return;   // moved to another box: keep waiting
+          document.removeEventListener('focusout', later);
+          redrawWaiting = false;
+          redrawAfterSync();
+        }, 300);
+      });
+    }
+    return;
+  }
   showScreen(true);
+}
+let redrawWaiting = false;
+
+function typingOnScreen() {
+  const box = document.activeElement;
+  return !!box && !!box.closest('#screen') &&
+    (box.matches('input:not([type=checkbox]):not([type=radio]):not([type=button]), textarea, select') || box.isContentEditable);
 }
 
 // Called by db.js after every save or delete
