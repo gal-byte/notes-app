@@ -58,6 +58,19 @@ the screen width. The zoom is kept on the device (localStorage `recipeTableZoom`
   the recipe's servings and ingredients, so the server's estimate (notify `autofill`) counts the dish as changed.
   The message has **ביטול** (deletes the new meal). A second tap on + or ביטול closes the form.
 
+## Ninja Creami (2026-12-02, `creami.js`, `#/creami`)
+- Creami recipes ("bases") are recipes tagged **קרימי**. They are left out of the מתכונים list and its hub count,
+  and have their own **קרימי** row in the food hub. Back from one goes to `#/creami`.
+- Adding one: the box at the bottom of `#/creami`, or "קרימי: שם" (also "נינג׳ה:") anywhere. Lines after the
+  name are the ingredients. **מנות** = how many pints the recipe makes (empty = 1).
+- A Creami recipe's page has the product picker ("מה יש בפיינט"), saved as the recipe's `foodItems`. The row
+  shows "פיינט: 324 קל׳ · 41 ג׳" from it, or "בלי מספרים" while nothing is picked.
+- **אכלתי** opens a form: ¼ / ½ / ¾ / פיינט (the last choice is remembered on the device) and **תוספות** ("2 פתי בר").
+  Mix-ins used before show as chips, read from the "תוספות:" lines of past 🍦 meals in ארוחות.
+  The meal is "🍦 שם · חצי פיינט". With no mix-ins and picked products it is saved already counted (scaled
+  `foodItems` + "≈" line, no AI). With mix-ins the base's numbers are written in the text, so the server keeps
+  them and estimates only the mix-ins. With no picked products the ingredients go in, like a recipe meal.
+
 ## Confirming estimates (2026-11-26, `food.js`)
 - A meal whose ≈ line still says "(הערכה)" has a small **✓** at the end of its row (no other row does). A tap =
   "the estimate is right": its `foodItems` become ok (an item with no productId is first saved as your own

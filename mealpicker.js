@@ -104,9 +104,9 @@ function textWithTotal(text, items) {
 }
 
 // ---------- the picker ----------
-function mealPickerHtml(draft) {
+function mealPickerHtml(draft, title = PICK_WORDS.title) {
   return `<section class="meal-picker" id="meal-picker">
-    <h3 class="meal-picker-title">${PICK_WORDS.title}</h3>
+    <h3 class="meal-picker-title">${escapeHtml(title)}</h3>
     <ul class="pick-items" id="pick-items">${pickItemsHtml(draft.foodItems || [])}</ul>
     <div class="pick-search">
       <input type="search" id="pick-search" dir="auto" autocomplete="off" enterkeyhint="search" placeholder="${escapeHtml(PICK_WORDS.search)}">
@@ -159,9 +159,12 @@ function setupMealPicker(form, editor, saveSoon) {
   const items = () => editor.draft.foodItems || (editor.draft.foodItems = []);
   function changed() {
     editor.draft.foodItems = items().map(x => ({ ...x, ...itemNumbers(x) }));
-    editor.draft.text = textWithTotal(editor.draft.text, editor.draft.foodItems);
-    const textBox = form.querySelector('textarea[data-key="text"]');
-    if (textBox) { textBox.value = editor.draft.text; autoGrow(textBox); }
+    // A Creami recipe (creami.js) keeps only the list: its numbers show on the קרימי page
+    if (isMealsGroup(editor.group)) {
+      editor.draft.text = textWithTotal(editor.draft.text, editor.draft.foodItems);
+      const textBox = form.querySelector('textarea[data-key="text"]');
+      if (textBox) { textBox.value = editor.draft.text; autoGrow(textBox); }
+    }
     box.querySelector('#pick-items').innerHTML = pickItemsHtml(editor.draft.foodItems);
     saveSoon();
   }
@@ -247,9 +250,11 @@ function setupMealPicker(form, editor, saveSoon) {
     const { kcal, protein } = itemsTotal(items());
     const total = box.querySelector('.pick-total');
     if (total) total.textContent = PICK_WORDS.total(kcal, protein);
-    editor.draft.text = textWithTotal(editor.draft.text, items());
-    const textBox = form.querySelector('textarea[data-key="text"]');
-    if (textBox) { textBox.value = editor.draft.text; autoGrow(textBox); }
+    if (isMealsGroup(editor.group)) {   // a Creami recipe keeps only the list (see changed)
+      editor.draft.text = textWithTotal(editor.draft.text, items());
+      const textBox = form.querySelector('textarea[data-key="text"]');
+      if (textBox) { textBox.value = editor.draft.text; autoGrow(textBox); }
+    }
     saveSoon();
   });
 

@@ -1008,3 +1008,8 @@ a.journal-food span + span { color: var(--muted); }
 .add-meal-form input { padding: 6px 8px; font: inherit; color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: 8px; }
 .add-meal-form input[type=number] { width: 5em; }
 .add-meal-buttons { display: flex; gap: 8px; }
+/* Ninja Creami (creami.js): "אכלתי" at the end of a recipe row, and its form */
+.creami-ate { margin-inline-start: 6px; padding: 6px 12px; font-size: 14px; cursor: pointer; }
+.creami-portions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; flex: 1 1 100%; font-size: 14px; color: var(--muted); }
+.creami-portions .chip { min-width: 44px; cursor: pointer; }
+.creami-mixins { margin-bottom: 0; }

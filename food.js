@@ -320,7 +320,9 @@ async function foodNote(title) {
 async function foodScreen() {
   const meals = mealsGroup();
   const mealItems = meals ? await getItemsInGroup(meals.id) : [];
-  const recipes = await getItemsInGroup('recipes');
+  const allRecipes = await getItemsInGroup('recipes');
+  const creami = allRecipes.filter(item => isCreamiRecipe('recipes', item));
+  const recipes = allRecipes.filter(item => !creami.includes(item));
   const shop = await foodNote(SHOP_TITLE);
   const kitchen = await foodNote(KITCHEN_TITLE);
   await loadFoodTarget();
@@ -337,6 +339,7 @@ async function foodScreen() {
   // ארוחות has no row of its own (2026-11-26): the small "N ארוחות היום" chip next to the photo opens it
   const rows = [];
   rows.push(row('#/group/recipes', findGroup('recipes'), HUB_WORDS.recipes, recipes.length || ''));
+  rows.push(row('#/creami', { icon: 'star', tint: 'pink' }, CREAMI_WORDS.title, creami.length || ''));
   if (shop) rows.push(row(`#/item/${shop.id}`, { icon: 'cart', tint: 'amber' }, HUB_WORDS.shopping, HUB_WORDS.toBuy(openToBuy)));
   if (kitchen) rows.push(row(`#/item/${kitchen.id}`, { icon: 'home', tint: 'teal' }, HUB_WORDS.kitchen,
     HUB_WORDS.items(shopLines(kitchen.text).length)));

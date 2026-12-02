@@ -635,7 +635,9 @@ function claudeTodoList(items) {
 }
 
 async function groupScreen(group) {
-  const items = await getItemsInGroup(group.id);
+  let items = await getItemsInGroup(group.id);
+  // Creami recipes have their own page in the food hub (creami.js)
+  if (group.id === 'recipes') items = items.filter(item => !isCreamiRecipe('recipes', item));
   // ארוחות shows today's meals only (2026-11-26): the hub chip says "N ארוחות היום", so that's what opens
   if (isMealsGroup(group.id)) {
     await loadFoodTarget();
@@ -869,7 +871,7 @@ function editorHtml() {
       ${group === 'movies' || group === 'shows' ? posterHead(editor.id, title) : title}
       ${draft.draft ? `<div class="draft-line">${DRAFT_BADGE}</div>` : ''}
       ${claudeTask ? `<div class="claude-run-line"><button type="button" class="pill-button approve" id="claude-button">▶ ${ASK_CLAUDE_WORDS.runNow}</button></div>` : ''}
-      ${isMealsGroup(group) ? mealPickerHtml(draft) : ''}
+      ${isMealsGroup(group) ? mealPickerHtml(draft) : isCreamiRecipe(group, draft) ? mealPickerHtml(draft, CREAMI_WORDS.pickTitle) : ''}
       ${group === 'reels' ? reelHtml(draft) : ''}
       ${group === 'recipes' && (draft.url || draft.cover) ? recipeLinkHtml(draft) : ''}
       <div class="props">
@@ -1284,7 +1286,7 @@ function setupItemScreen() {
     event.currentTarget.querySelectorAll('textarea').forEach(autoGrow));
   if (editor.group === 'journal') setupJournalEditor(form, editor, saveSoon);
   if (isShoppingList(editor.group, editor.draft)) setupShopList(form);
-  if (isMealsGroup(editor.group)) setupMealPicker(form, editor, saveSoon);
+  if (isMealsGroup(editor.group) || isCreamiRecipe(editor.group, editor.draft)) setupMealPicker(form, editor, saveSoon);
   if (editor.group === 'movies' || editor.group === 'shows') {
     editor.seenBefore = !!editor.id && isSeen(editor.draft);
     markWatchDate(editor.draft, form);   // the "מתי ראיתי" row only once it's seen

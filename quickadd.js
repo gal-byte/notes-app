@@ -296,17 +296,20 @@ const REEL_PLACEHOLDER = 'רילס חדש';
 // video's description/captions and fills it in; Claude tidies it up later through the connector.
 const ANY_LINK = /https?:\/\/[^\s<>"]+/i;
 const RECIPE_PLACEHOLDER = 'מתכון חדש';
+const CREAMI_SHORTCUT = /^(?:קרימי|קרמי|נינג['׳]?ה(?: קרימי)?)$/;
 
 function recipeFromLink(text, chosenGroup) {
   const link = text.match(ANY_LINK);
   if (!link) return null;
   let rest = text.replace(link[0], ' ');
   const shortcut = rest.trim().match(/^([^:\n]{1,30}?)\s*:\s*/);
-  const byShortcut = shortcut && groupForShortcut(shortcut[1].trim()) === 'recipes';
+  const creami = shortcut && CREAMI_SHORTCUT.test(shortcut[1].trim());   // "קרימי: <link>" (creami.js)
+  const byShortcut = shortcut && (creami || groupForShortcut(shortcut[1].trim()) === 'recipes');
   if (!(chosenGroup === 'recipes' || (!chosenGroup && byShortcut))) return null;
   if (byShortcut) rest = rest.trim().slice(shortcut[0].length);
   const title = rest.replace(/\s+/g, ' ').trim();
   return { group: 'recipes', fields: {
+    ...(creami ? { tags: 'קרימי' } : {}),
     title: title || RECIPE_PLACEHOLDER, titleIsPlaceholder: !title,
     url: link[0].replace(/[).,!?"']+$/, ''), recipeStatus: 'new', draft: true,
   } };
@@ -331,6 +334,12 @@ function analyzeQuickAdd(text, chosenGroup = null, now = new Date()) {
   if (shortcut) {
     shortcutGroup = groupForShortcut(shortcut[1].trim());
     if (shortcutGroup) title = title.slice(shortcut[0].length);
+  }
+  // "קרימי: וניל חלבון" → a recipe tagged קרימי (its own page, creami.js)
+  const creami = !shortcutGroup && shortcut && CREAMI_SHORTCUT.test(shortcut[1].trim());
+  if (creami) {
+    shortcutGroup = 'recipes';
+    title = title.slice(shortcut[0].length);
   }
   // "אכלתי שקשוקה" → a meal "שקשוקה" in ארוחות (food.js), when that group exists
   const ate = !chosenGroup && !shortcutGroup && title.match(/^אכלתי\s+/);
@@ -472,6 +481,7 @@ function analyzeQuickAdd(text, chosenGroup = null, now = new Date()) {
     if (rest) fields.text = rest;
   } else if (group === 'recipes') {
     if (rest) fields.ingredients = rest;  // lines after the name = ingredients
+    if (creami) fields.tags = 'קרימי';
   } else {
     if (rest) fields.text = rest;
   }

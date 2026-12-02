@@ -196,6 +196,7 @@ function groupLabel(groupId, fields) {
   if (fields.time) label += ` · ${fields.time}`;
   if (groupId === 'songs' && SONG_STATUS[fields.status]) label += ` · ${SONG_STATUS[fields.status]}`;
   if (groupId === 'recipes' && fields.recipeStatus) label += ` · ${TEXT.recipeFromLink}`;
+  if (isCreamiRecipe(groupId, fields)) label += ` · ${CREAMI_WORDS.title}`;
   if (fields.repeatYearly) label += ` · ${TEXT.everyYear}`;
   const lists = groupId === 'shows' ? SHOW_LISTS : groupId === 'movies' ? MOVIE_LISTS : null;
   if (lists && fields.list && fields.list !== 'watchlist') label += ` · ${lists[fields.list]}`;
@@ -353,7 +354,8 @@ function setupHome() {
 // group, what you type goes into that group.
 // ============================================================
 
-function setupAddBar(fixedGroup) {
+// addFields: added to what's saved in fixedGroup (#/creami adds the tag קרימי)
+function setupAddBar(fixedGroup, addFields = null, placeholder = '') {
   const bar = document.getElementById('addbar');
   const textBox = document.getElementById('quick-text');
   const guessChip = document.getElementById('guess-chip');
@@ -362,7 +364,8 @@ function setupAddBar(fixedGroup) {
   bar.hidden = false;
   document.body.classList.add('with-addbar');
   textBox.value = '';
-  textBox.placeholder = fixedGroup ? TEXT.addPlaceholderIn(findGroup(fixedGroup).name) : TEXT.addPlaceholder;
+  textBox.placeholder = placeholder || (fixedGroup ? TEXT.addPlaceholderIn(findGroup(fixedGroup).name) : TEXT.addPlaceholder);
+  const withAdded = (group, fields) => (addFields && group === fixedGroup ? { ...fields, ...addFields } : fields);
   picker.innerHTML = GROUPS.map(group =>
     `<button type="button" class="chip" data-group="${group.id}">${groupTitle(group)}</button>`).join('');
   let chosenGroup = fixedGroup || null;
@@ -377,7 +380,8 @@ function setupAddBar(fixedGroup) {
       chosenGroup = fixedGroup || null;
       return;
     }
-    const { group, fields } = analyzeQuickAdd(textBox.value, chosenGroup);
+    const { group, fields: guessed } = analyzeQuickAdd(textBox.value, chosenGroup);
+    const fields = withAdded(group, guessed);
     guessChip.innerHTML = `${groupLabel(group, fields)} ${icon('chevron', 'inline down')}`;
     guessChip.hidden = false;
     // A link that isn't going to recipes: offer to make a recipe from it
@@ -417,7 +421,8 @@ function setupAddBar(fixedGroup) {
   bar.onsubmit = async event => {
     event.preventDefault();
     if (!textBox.value.trim()) return;
-    const { group, fields } = analyzeQuickAdd(textBox.value, chosenGroup);
+    const { group, fields: typed } = analyzeQuickAdd(textBox.value, chosenGroup);
+    const fields = withAdded(group, typed);
     textBox.value = '';
     chosenGroup = fixedGroup || null;
     updateGuess();
@@ -494,6 +499,11 @@ async function buildScreen(page, id, extra) {
     return { title: HUB_WORDS.title, html: await foodScreen(), back: '#/home', addTo: mealsGroup()?.id,
              setup: setupFoodHub };
   }
+  // "#/creami": the Ninja Creami recipes (creami.js); the box at the bottom adds one
+  if (page === 'creami') {
+    return { title: CREAMI_WORDS.title, html: await creamiScreen(), back: '#/food', addTo: 'recipes',
+             addFields: { tags: CREAMI_TAG }, addPlaceholder: CREAMI_WORDS.placeholder };
+  }
   if (page === 'group' && groupExists(id)) {
     const group = findGroup(id);
     return { title: group.name, html: await groupScreen(group), back: isFoodHubGroup(group.id) ? '#/food' : '#/home', addTo: group.id,
@@ -548,7 +558,8 @@ async function buildScreen(page, id, extra) {
   }
   if (page === 'item') {
     const html = await itemScreen(id);
-    if (html) return { title: '', html, back: `#/group/${editor.group}`, setup: setupItemScreen, actions: pinButtonHtml() };
+    if (html) return { title: '', html, back: isCreamiRecipe(editor.group, editor.draft) ? '#/creami' : `#/group/${editor.group}`,
+                       setup: setupItemScreen, actions: pinButtonHtml() };
   }
   // Anything unknown (or no hash at all) → home. "#/add" focuses the box.
   // "#/add/<text>" also fills it in: text shared from another app (the phone app, see notes-apk)
@@ -634,7 +645,7 @@ async function showScreen(quiet = false) {
   if (screen.back) backButton.href = screen.back;
 
   if (screen.addTo !== undefined) {
-    if (!quiet) setupAddBar(screen.addTo);
+    if (!quiet) setupAddBar(screen.addTo, screen.addFields, screen.addPlaceholder);
   } else {
     hideAddBar();
   }

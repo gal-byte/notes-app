@@ -40,6 +40,7 @@ const APP_FILES = [
   'sections.js',
   'food.js',
   'mealpicker.js',
+  'creami.js',
   'calendar.js',
   'groups.js',
   'search.js',
