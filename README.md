@@ -11,6 +11,13 @@ Plain HTML, CSS and JavaScript. Notes are kept on each device and synced through
   "תזכיר בעוד שעה". Turn them on once per device in הגדרות וגיבוי. ntfy is only the fallback.
 - Testing: set `localStorage.testServer` to a test sync server so tests don't touch real notes.
 
+## The journal writes itself (2026-12-15, `journaldraft.js`)
+- Each journal day shows **נכתב לבד** on top: a short text (where, with whom, run, steps, PC time) and up to 4 photos,
+  made by the home server from what was recorded anyway (notify `journal_draft.py`; today's from 21:00). Tap a photo
+  to enlarge it. The journal's list also shows days with only a draft; tap one to add a line or a score.
+- The draft is never saved in the entry, so it can change later (late steps or photos) without touching what you wrote.
+  The text of the last drafts is kept on the device for offline; photos load from the server.
+
 ## Recipe table (2026-11-24)
 A recipe with a `table` field shows a "Cooking for Engineers" style table on top (`recipetable.js`):
 ingredients down the first column, each step a cell spanning what it combines. The text is under

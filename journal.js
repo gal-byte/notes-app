@@ -9,15 +9,16 @@
 // The title is made by itself ("יום ג׳ 18.11"). Any past day can be
 // filled in. Photos are files on the home server (photos.js).
 //
-// The home server sends the evening question at 21:30 (only when
-// today has no entry) and "לפני שנה היום" in the morning
+// At 21:00 the home server has an automatic draft of the day (shown
+// above the fields, journaldraft.js) and says so once (only when today
+// has no entry) and "לפני שנה היום" in the morning
 // (journal.py in ~/notify). Both can be turned off in settings.
 //
 // Also here: the quote of the day, from the group ציטוטים.
 // ============================================================
 
 // Shown at the bottom of settings, to tell which version a phone runs
-const APP_VERSION = '23.11 · 1';
+const APP_VERSION = '15.12 · 1';
 
 const JOURNAL_WORDS = {
   today: 'היום',
@@ -52,7 +53,7 @@ const JOURNAL_WORDS = {
   quoteHint: 'משפט ששמעת או קראת היום',
   quoteBy: 'מי אמר?',
   empty: 'עוד אין כאן כלום',
-  eveningTitle: 'שאלה בערב (21:30)',
+  eveningTitle: 'היומן מוכן בערב (21:00)',
   eveningSub: 'רק אם עוד לא כתבת היום',
   morningTitle: 'זיכרונות בבוקר',
   morningSub: '"לפני שנה היום" עם תמונה',
@@ -202,17 +203,20 @@ function datedEntries(items) {
 }
 
 function journalRows(entries, framed = false) {
-  return rowList(entries.map(entry => {
-    const first = [...JOURNAL_TEXTS, 'answer'].map(key => (entry[key] || '').trim()).find(Boolean) || '';
-    const pictures = [...(entry.photos || []), ...(entry.video ? [entry.video] : [])].slice(0, framed ? 1 : 2);
-    const thumbs = pictures.map(id => framed
-      ? `<span class="frame tier-${scoreTier(entry.score)}"><img class="journal-thumb" data-photo-id="${escapeHtml(id)}" alt=""></span>`
-      : `<img class="thumb journal-thumb" data-photo-id="${escapeHtml(id)}" alt="">`).join('');
-    return itemRow(entry, escapeHtml(first.split('\n')[0]), {
-      titleHtml: escapeHtml(journalTitle(entry.date)),
-      end: `${thumbs}${scoreBadge(entry.score)}`,
-    });
-  }));
+  return rowList(entries.map(entry => journalRow(entry, framed)));
+}
+
+// autoDraft: the day's automatic draft, for what the entry itself doesn't have (journaldraft.js)
+function journalRow(entry, framed = false, autoDraft = null) {
+  const first = [...JOURNAL_TEXTS, 'answer'].map(key => (entry[key] || '').trim()).find(Boolean) || autoDraft?.text || '';
+  const pictures = [...(entry.photos || []), ...(entry.video ? [entry.video] : [])].slice(0, framed ? 1 : 2);
+  const thumbs = pictures.map(id => framed
+    ? `<span class="frame tier-${scoreTier(entry.score)}"><img class="journal-thumb" data-photo-id="${escapeHtml(id)}" alt=""></span>`
+    : `<img class="thumb journal-thumb" data-photo-id="${escapeHtml(id)}" alt="">`).join('');
+  return itemRow(entry, escapeHtml(first.split('\n')[0]), {
+    titleHtml: escapeHtml(journalTitle(entry.date)),
+    end: `${thumbs || draftThumb(autoDraft)}${scoreBadge(entry.score)}`,
+  });
 }
 
 async function journalScreen(items) {
@@ -242,7 +246,7 @@ async function journalViewHtml(items) {
   else if (journalView === 'quotes') body = await journalQuotesHtml();
   else {
     body = quoteHtml(await quoteOfTheDay()) +
-      (entries.length ? journalRows(entries) : `<p class="day-empty">${JOURNAL_WORDS.empty}</p>`);
+      (journalDaysHtml(entries) || `<p class="day-empty">${JOURNAL_WORDS.empty}</p>`);
   }
   return todayButton + tabs + body;
 }
@@ -388,8 +392,20 @@ function setupJournalScreen() {
     box.innerHTML = await journalViewHtml(await getItemsInGroup('journal'));
     fillJournalPhotos(box);
   }
+  hideMissingDraftPhotos(box);
+  // What's kept here shows right away; the server's newer drafts when they come
+  const freshDrafts = () => loadListDrafts().then(changed => {
+    if (changed && journalView === 'list' && box.isConnected) redraw();
+  });
+  freshDrafts();
 
   box.addEventListener('click', event => {
+    if (event.target.closest('[data-more-drafts]')) {
+      draftDaysShown += DRAFT_DAYS;
+      redraw();
+      freshDrafts();
+      return;
+    }
     const view = event.target.closest('[data-journal-view]');
     if (view) { journalView = view.dataset.journalView; redraw(); return; }
 
@@ -437,6 +453,7 @@ function journalEditorHtml(draft) {
         <label class="prop">${icon('calendar')}<span class="prop-name">תאריך</span>
           <input type="date" class="prop-input" data-key="date" value="${escapeHtml(draft.date || '')}" max="${toISODate(new Date())}"></label>
       </div>
+      <div id="journal-draft"></div>
       <div class="score-field" id="score-field">
         <span class="label">${JOURNAL_WORDS.score}</span>
         <div class="score-buttons">${scoreButtons(draft.score)}</div>
@@ -573,17 +590,39 @@ function setupJournalEditor(form, editor, saveSoon) {
     }
     savedDate = iso;
     form.querySelector('#journal-title').textContent = journalTitle(iso);
-    showWorkouts(iso);
+    showDraft(iso);
     showFood(iso);
     showMovies(iso);
   });
 
   // That day's sleep, steps and workouts (Health Connect / Strava; read-only, not part of the entry)
+  let drawnDraft = null;   // the automatic draft on the screen now
   async function showWorkouts(iso) {
     const [day, workouts] = await Promise.all([healthDayOn(iso), workoutsOn(iso)]);
-    form.querySelector('#journal-workouts').innerHTML = dayActivityHtml(day, workouts);
+    if ((draft.date || iso) !== iso) return;   // another day was picked meanwhile
+    // Steps the draft above already tells aren't repeated
+    const shown = day && drawnDraft?.steps ? { ...day, steps: 0 } : day;
+    form.querySelector('#journal-workouts').innerHTML = dayActivityHtml(shown, workouts);
   }
-  showWorkouts(draft.date);
+
+  // The automatic draft (journaldraft.js; read-only, not part of the entry): the copy kept
+  // here right away, the server's when it comes
+  const draftBox = form.querySelector('#journal-draft');
+  setupDraftPhotos(draftBox);
+  async function showDraft(iso) {
+    const day = iso || toISODate(new Date());
+    const draw = () => {
+      drawnDraft = keptDrafts().days[day] || null;
+      draftBox.innerHTML = draftHtml(drawnDraft);
+      showWorkouts(day);
+    };
+    draw();
+    await loadDrafts(day, day);
+    // Compared with what's drawn: the list's own request may have brought it first
+    if ((draft.date || day) === day &&
+        JSON.stringify(keptDrafts().days[day] || null) !== JSON.stringify(drawnDraft)) draw();
+  }
+  showDraft(draft.date);
 
   // That day's calories and protein from ארוחות (read-only; tap opens the meals)
   async function showFood(iso) {

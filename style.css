@@ -514,6 +514,16 @@ input[type="date"].prop-input::-webkit-calendar-picker-indicator { display: none
 .journal-today small { grid-column: 2; font-size: 14px; opacity: .85; }
 .journal-today.done { color: var(--accent); background: var(--accent-soft); }
 
+/* The automatic draft of the day (journaldraft.js) */
+.journal-draft { margin: 2px var(--side) 8px; padding: 12px; background: var(--fill); border-radius: 14px; }
+.journal-draft p { margin: 0; line-height: 1.5; }
+.draft-photos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.journal-draft p + .draft-photos { margin-top: 10px; }
+.draft-photo { padding: 0; aspect-ratio: 1; border: 0; border-radius: 10px; overflow: hidden; background: var(--bg); cursor: pointer; }
+.draft-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.draft-photo.big { grid-column: 1 / -1; aspect-ratio: auto; }
+.draft-photo.big img { height: auto; max-height: 75vh; object-fit: contain; }
+
 .quote-card {
   display: flex; flex-direction: column; gap: 4px; margin: 8px var(--side) 4px; padding: 12px 16px;
   border-inline-start: 3px solid var(--accent); color: var(--text); text-decoration: none;
