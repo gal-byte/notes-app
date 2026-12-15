@@ -14,6 +14,7 @@ const DRAFT_WORDS = {
   title: 'נכתב לבד',
   more: 'עוד ימים',
   enlarge: 'הגדלת התמונה',
+  route: 'המסלול של היום',
 };
 const DRAFT_DAYS = 60;          // how many days back the list asks for, and how many "עוד ימים" adds
 let draftDaysShown = DRAFT_DAYS;
@@ -65,6 +66,23 @@ function draftPhotoSrc(id, thumb = true) {
 
 // ---------- The day's screen ----------
 
+// Where the day went: a line and its numbered stops, with no map underneath. The server sends
+// only the shape ({ w, h, path: [[x, y]], stops: [{ x, y, name }] }), never the real positions.
+function draftRouteHtml(route) {
+  const points = (route?.path || []).map(([x, y]) => [Number(x), Number(y)]);
+  if (points.length < 2 || points.flat().some(n => !Number.isFinite(n))) return '';
+  const stops = route.stops || [];
+  const line = points.map(([x, y], i) => `${i ? 'L' : 'M'}${x} ${y}`).join('');
+  const dots = stops.map((stop, i) => `
+      <circle cx="${Number(stop.x)}" cy="${Number(stop.y)}" r="9"/>
+      <text x="${Number(stop.x)}" y="${Number(stop.y)}" dy="0.35em">${i + 1}</text>`).join('');
+  const names = stops.map((stop, i) => `<li><b>${i + 1}</b> <span dir="auto">${escapeHtml(stop.name)}</span></li>`).join('');
+  return `<figure class="draft-route">
+      <svg viewBox="0 0 ${Number(route.w)} ${Number(route.h)}" role="img" aria-label="${DRAFT_WORDS.route}"><path d="${line}"/>${dots}</svg>
+      ${names ? `<ol>${names}</ol>` : ''}
+    </figure>`;
+}
+
 function draftHtml(draft) {
   if (!draft) return '';
   const photos = (draft.photos || []).map(id => `
@@ -73,6 +91,7 @@ function draftHtml(draft) {
   return `${sectionLabel(DRAFT_WORDS.title)}
     <div class="journal-draft">
       ${draft.text ? `<p dir="auto">${escapeHtml(draft.text)}</p>` : ''}
+      ${draftRouteHtml(draft.route)}
       ${photos ? `<div class="draft-photos">${photos}</div>` : ''}
     </div>`;
 }

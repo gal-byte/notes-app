@@ -518,7 +518,14 @@ input[type="date"].prop-input::-webkit-calendar-picker-indicator { display: none
 .journal-draft { margin: 2px var(--side) 8px; padding: 12px; background: var(--fill); border-radius: 14px; }
 .journal-draft p { margin: 0; line-height: 1.5; }
 .draft-photos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-.journal-draft p + .draft-photos { margin-top: 10px; }
+.journal-draft * + .draft-photos, .journal-draft * + .draft-route { margin-top: 10px; }
+.draft-route { margin: 0; }
+.draft-route svg { display: block; width: 100%; height: auto; max-height: 260px; border-radius: 10px; background: var(--bg); }
+.draft-route path { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.draft-route circle { fill: var(--text); stroke: none; }
+.draft-route text { fill: var(--bg); stroke: none; font-size: 11px; font-weight: 700; text-anchor: middle; }
+.draft-route ol { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 14px; color: var(--muted); }
+.draft-route b { color: var(--text); }
 .draft-photo { padding: 0; aspect-ratio: 1; border: 0; border-radius: 10px; overflow: hidden; background: var(--bg); cursor: pointer; }
 .draft-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .draft-photo.big { grid-column: 1 / -1; aspect-ratio: auto; }
