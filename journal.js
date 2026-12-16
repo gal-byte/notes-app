@@ -557,7 +557,7 @@ async function usedBefore(key) {
   return [...counts].sort((a, b) => b[1] - a[1]).map(([value]) => value);
 }
 
-// The journal parts of the item screen. editor = { id, draft }, saveSoon from sections.js
+// The journal parts of the item screen. editor = { id, draft }, saveSoon from editor.js
 function setupJournalEditor(form, editor, saveSoon) {
   const draft = editor.draft;
 

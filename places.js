@@ -68,7 +68,7 @@ function placeFieldHtml(field, place) {
     </div>`;
 }
 
-// Called by setupItemScreen (sections.js). saveSoon saves the reminder a moment later.
+// Called by setupItemScreen (editor.js). saveSoon saves the reminder a moment later.
 function setupPlaceField(form, saveSoon) {
   const box = form.querySelector('.place-field');
   if (!box) return;

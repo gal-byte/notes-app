@@ -39,6 +39,8 @@ const APP_FILES = [
   'strava.js',
   'health.js',
   'sections.js',
+  'media.js',
+  'editor.js',
   'food.js',
   'mealpicker.js',
   'creami.js',
