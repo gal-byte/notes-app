@@ -1060,7 +1060,7 @@ function setupItemScreen() {
     // Journal: the title is the day; an entry with nothing in it isn't saved
     if (editor.group === 'journal') {
       draft.title = journalTitle(draft.date);
-      if (draft.answer && !draft.question) draft.question = questionFor(draft.date);
+      if ((draft.answer || '').trim() && !draft.question) draft.question = dayQuestion(draft.date);
       if (!editor.id && !journalHasContent(draft)) return;
     }
     if (editor.group === 'movies' || editor.group === 'shows') markWatchDate(draft, form, editor.seenBefore);

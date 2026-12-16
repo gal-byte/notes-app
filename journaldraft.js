@@ -83,6 +83,11 @@ function draftRouteHtml(route) {
     </figure>`;
 }
 
+// The question for a day: the draft's own, about what happened, else the general one
+function dayQuestion(iso) {
+  return keptDrafts().days[iso]?.question || questionFor(iso);
+}
+
 function draftHtml(draft) {
   if (!draft) return '';
   const photos = (draft.photos || []).map(id => `
@@ -91,6 +96,7 @@ function draftHtml(draft) {
   return `${sectionLabel(DRAFT_WORDS.title)}
     <div class="journal-draft">
       ${draft.text ? `<p dir="auto">${escapeHtml(draft.text)}</p>` : ''}
+      ${(draft.notices || []).map(text => `<p class="draft-notice" dir="auto">✨ ${escapeHtml(text)}</p>`).join('')}
       ${draftRouteHtml(draft.route)}
       ${photos ? `<div class="draft-photos">${photos}</div>` : ''}
     </div>`;

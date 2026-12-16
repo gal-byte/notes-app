@@ -230,7 +230,7 @@ async function journalViewHtml(items) {
     <a class="journal-today${hasToday ? ' done' : ''}" href="#/journal/today">
       ${icon(hasToday ? 'check' : 'pencil')}
       <span>${hasToday ? JOURNAL_WORDS.openToday : JOURNAL_WORDS.writeToday}</span>
-      ${hasToday ? '' : `<small>${escapeHtml(questionFor(today))}</small>`}
+      ${hasToday ? '' : `<small>${escapeHtml(dayQuestion(today))}</small>`}
     </a>`;
   const tabs = `<div class="filter-chips journal-tabs">${Object.entries(JOURNAL_VIEWS).map(([view, label]) =>
     `<button type="button" class="chip${view === journalView ? ' selected' : ''}" data-journal-view="${view}">${label}</button>`
@@ -439,7 +439,7 @@ function setupJournalScreen() {
 // ---------- The entry screen ----------
 
 function journalEditorHtml(draft) {
-  const question = draft.question || questionFor(draft.date || toISODate(new Date()));
+  const question = draft.question || dayQuestion(draft.date || toISODate(new Date()));
   const area = (key, label, hint = '') => `
     <label class="text-block">
       <span class="label">${label}</span>
@@ -608,12 +608,20 @@ function setupJournalEditor(form, editor, saveSoon) {
   // The automatic draft (journaldraft.js; read-only, not part of the entry): the copy kept
   // here right away, the server's when it comes
   const draftBox = form.querySelector('#journal-draft');
+  // The question answered is the one on the screen then, also if the draft asks another one later
+  const answerBox = form.querySelector('textarea[data-key="answer"]');
+  const questionLabel = answerBox.closest('.text-block').querySelector('.label');
+  answerBox.addEventListener('input', () => {
+    if (!answerBox.value.trim()) draft.question = '';
+    else if (!draft.question) draft.question = questionLabel.textContent;
+  });
   setupDraftPhotos(draftBox);
   async function showDraft(iso) {
     const day = iso || toISODate(new Date());
     const draw = () => {
       drawnDraft = keptDrafts().days[day] || null;
       draftBox.innerHTML = draftHtml(drawnDraft);
+      if (!draft.question && !(draft.answer || '').trim()) questionLabel.textContent = dayQuestion(day);
       showWorkouts(day);
     };
     draw();

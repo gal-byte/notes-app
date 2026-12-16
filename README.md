@@ -15,6 +15,7 @@ Plain HTML, CSS and JavaScript. Notes are kept on each device and synced through
 - Each journal day shows **נכתב לבד** on top: a short text (where, with whom, run, steps, PC time) and up to 4 photos,
   made by the home server from what was recorded anyway (notify `journal_draft.py`; today's from 21:00). Tap a photo
   to enlarge it. The journal's list also shows days with only a draft; tap one to add a line or a score.
+- Under the text: what was unusual that day (✨). The day's question is about the day itself when the draft has one.
 - "המסלול של היום": a small line of where the day went, with numbered stops and their names. No map underneath, and
   the server sends only the line's shape, not the positions.
 - The draft is never saved in the entry, so it can change later (late steps or photos) without touching what you wrote.
