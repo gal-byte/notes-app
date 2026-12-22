@@ -1,23 +1,67 @@
 // ============================================================
 // THE JOURNAL DAY'S TEXT
-// One text ("happened"), made of three kinds of sentences:
-//   automatic – from what the server knows; the entry's "auto" keeps
-//               { key: sentence } as they were put in. Later data
-//               (steps, photos) replaces only such an exact sentence.
-//   added     – a line you typed in the box, which Claude Haiku turned
-//               into a sentence and gave a place (journal_ai.py in
-//               ~/notify). "typed" keeps [{ id, raw, text, at }].
-//   your own  – anything you wrote in the text by hand.
-// The rule: nothing that is there is ever reordered, removed or changed,
-// except an automatic sentence that has newer numbers. Claude returns only
-// a new sentence and a position; the code here does the inserting.
+// What you type is kept as typed: the entry's "typed" [{ id, raw, text, at, q }] (q = the question it
+// answered) and the older fields. Nothing here ever changes it. The text you read is one of:
+//   the story  – written by the home server from your words and the day's facts (journal_story.py in
+//                ~/notify). It lives there, not in the entry, so it can always be written again.
+//   edited     – you changed the story by hand: "mine" is on and "edited" is the text. From then on a new
+//                line is only added to it: Claude returns the sentence and a place, the code here inserts it.
+//   happened   – a day from before the stories: your own text, added to in the same way. "rewrite" = you
+//                asked for a story on such a day (your text stays, and you can go back to it).
 // ============================================================
 
-const AUTO_FROM = '2026-12-22';   // days from here on write themselves; earlier entries stay as they are
+const STORY_FROM = '2026-12-22';   // the same day as FIRST_DAY in journal_story.py
 
-function isAutoDay(entry) {
-  return !!entry.auto || (!(entry.happened || '').trim() && (!entry.id || (entry.date || '') >= AUTO_FROM));
+function hasStory(entry) {
+  return !entry.mine && ((entry.date || '') >= STORY_FROM || !!entry.rewrite);
 }
+
+// The field with the text that is yours on a day with no story
+function textKey(entry) {
+  return entry.mine ? 'edited' : 'happened';
+}
+
+// Your own words, as typed: [{ id?, text, question? }]. The first version (22.12) also put automatic sentences
+// in the text ("auto"), and an older one "autoText": those aren't yours.
+function ownLines(entry) {
+  const typed = (entry.typed || []).filter(line => (line.raw || '').trim());
+  const auto = [entry.autoText || '', ...Object.values(entry.auto || {}), ...typed.flatMap(line => [line.text || '', line.raw])];
+  const known = new Set(daySentences(auto.join('\n')).map(s => s.text));
+  const mine = daySentences(entry.happened || '').map(s => s.text).filter(text => !known.has(text)).join(' ');
+  return [
+    ...(mine && hasStory(entry) ? [{ text: mine }] : []),
+    ...typed.map(line => ({ id: line.id, text: line.raw, question: line.q })),
+  ];
+}
+
+// Lines you typed that aren't in your own text (added while it was a story, or on another device)
+function linesOutside(entry) {
+  const key = textKey(entry);
+  const text = entry[key] || '';
+  return (entry.typed || []).filter(line => (line.raw || '').trim() && line.placed !== key && takeOut(text, line.text || line.raw) === text);
+}
+
+// Everything on the screen is in the text from now on
+function allPlaced(entry) {
+  const key = textKey(entry);
+  return (entry.typed || []).map(line => ({ ...line, placed: key }));
+}
+
+// What to read for this day. A line that isn't in it yet (no connection, no answer) is under it as typed.
+function dayText(entry, story) {
+  if (!hasStory(entry)) return [entry[textKey(entry)] || '', ...linesOutside(entry).map(line => line.raw)].filter(Boolean).join('\n');
+  const lines = ownLines(entry);
+  if (!story?.text) return lines.map(line => line.text).join('\n');
+  const waiting = lines.filter(line => line.id && !(story.lines || []).includes(line.id));
+  return [story.text, ...waiting.map(line => line.text)].join('\n');
+}
+
+// Is there something of yours the story doesn't know about?
+function storyWaits(entry, story) {
+  return hasStory(entry) && !!(story?.stale || ownLines(entry).some(line => line.id && !(story?.lines || []).includes(line.id)));
+}
+
+// ---------- Your own text: only ever added to ----------
 
 // The sentences and where each one starts and ends (the server tells them apart the same way, store.py)
 function daySentences(text) {
@@ -65,36 +109,12 @@ function takeOut(text, sentence) {
   return there[last + 1] ? text.slice(0, there[0].start) + text.slice(there[last + 1].start) : '';
 }
 
-// Bring the automatic sentences up to date. auto = { key: sentence } as put in, latest = [[key, sentence]].
-// An automatic sentence you changed or deleted by hand is yours: it stays that way.
-function refreshAuto(happened, auto, latest) {
-  let text = happened || '';
-  const kept = { ...(auto || {}) };
-  const place = sentence => daySentences(text).findIndex(s => s.text === sentence);   // a whole sentence only
-  let after = 0;    // a new one goes after the automatic one before it
-  for (const [key, sentence] of latest || []) {
-    if (kept[key] === undefined) {
-      text = insertSentence(text, after, sentence);
-      after += daySentences(sentence).length;
-    } else {
-      const at = place(kept[key]);
-      if (at === -1) continue;
-      if (kept[key] !== sentence) {
-        const { start, end } = daySentences(text)[at];
-        text = text.slice(0, start) + sentence + text.slice(end);
-      }
-      after = at + 1;
-    }
-    kept[key] = sentence;
-  }
-  return { text, auto: kept };
-}
+// ---------- The same day on two devices ----------
 
-// The same day's text changed in two places (another device wrote while this screen was open):
-// this one, plus every sentence that is new in the other, at the end. (store.py does the same between devices.)
-function mergeDayText(base, mine, theirs, autos = []) {
+// Your text changed in two places (another device wrote while this screen was open): this one, plus
+// every sentence that is new in the other, at the end. (store.py does the same between devices.)
+function mergeDayText(base, mine, theirs) {
   const known = new Set([...daySentences(base || ''), ...daySentences(mine || '')].map(s => s.text));
-  for (const auto of autos) Object.values(auto || {}).forEach(sentence => known.add(sentence));
   const extra = daySentences(theirs || '').map(s => s.text).filter(sentence => !known.has(sentence));
   return [mine || '', ...extra].filter(Boolean).join('\n');
 }
@@ -102,28 +122,35 @@ function mergeDayText(base, mine, theirs, autos = []) {
 // Before saving: what another device wrote to this entry since it was opened here is kept
 function joinStoredDay(editor, stored, form) {
   const { draft } = editor;
-  const saved = editor.saved || {};
   if (!stored) return;
-  const theirs = stored.happened || '';
-  if (theirs !== (saved.happened || '') && theirs !== (draft.happened || '')) {
-    // Nothing was written here (at most the automatic numbers were brought up to date): theirs as it is
-    const untouched = [saved.happened || '', editor.refreshedText].includes(draft.happened || '');
-    if (untouched) {
-      draft.happened = theirs;
-      if (stored.auto) draft.auto = stored.auto;
-      editor.saved = { ...saved, happened: theirs, auto: draft.auto };
-    } else {
-      draft.happened = mergeDayText(saved.happened, draft.happened, theirs, [stored.auto, saved.auto, draft.auto]);
-    }
-    showDayText(form, draft.happened);
+  let changed = false;
+  for (const key of ['happened', 'edited']) {
+    const [was, mine, theirs] = [(editor.saved || {})[key] || '', draft[key] || '', stored[key] || ''];
+    if (theirs === was || theirs === mine) continue;
+    // Nothing was written here: theirs as it is
+    draft[key] = mine === was ? theirs : mergeDayText(was, mine, theirs);
+    if (mine === was) editor.saved = { ...editor.saved, [key]: theirs };
+    changed = true;
+  }
+  const saved = editor.saved || {};
+  // Which text the day shows: the other device's choice, unless it was changed here
+  for (const key of ['mine', 'rewrite', 'editedFrom']) {
+    if (stored[key] === saved[key] || draft[key] !== saved[key]) continue;
+    draft[key] = stored[key];
+    saved[key] = stored[key];
+    changed = true;
   }
   if (JSON.stringify(stored.typed) !== JSON.stringify(saved.typed)) {
     const ids = lines => new Set((lines || []).map(line => line.id));
     const [had, here, there] = [saved.typed, draft.typed, stored.typed].map(ids);
-    const lines = [...(stored.typed || []), ...(draft.typed || [])]
+    const before = new Map((saved.typed || []).map(line => [line.id, JSON.stringify(line)]));
+    const lines = [...(stored.typed || []), ...(draft.typed || []).filter(line => !there.has(line.id) || before.get(line.id) !== JSON.stringify(line))]
       .filter(line => !had.has(line.id) || (here.has(line.id) && there.has(line.id)));   // taken out on one side: gone
     if (lines.length || draft.typed) draft.typed = [...new Map(lines.map(line => [line.id, line])).values()];
+    changed = true;
   }
+  editor.saved = saved;
+  if (changed) form.dispatchEvent(new Event('day-joined'));
 }
 
 // A new day's screen, and the day turns out to have an entry already (another device): this screen
@@ -131,130 +158,184 @@ function joinStoredDay(editor, stored, form) {
 function joinExistingDay(editor, there, form) {
   const { draft } = editor;
   const empty = value => !value || (typeof value === 'object' && !Object.keys(value).length);
-  const theirs = there.happened || '';
-  let { happened = '', auto } = draft;
-  if (theirs.trim() || !isAutoDay(there)) {
-    // Of this screen's text only your own sentences: the entry has its own automatic ones, or is from before them
-    const known = new Set(daySentences(theirs).map(s => s.text));
-    const own = daySentences(Object.values(auto || {}).reduce(takeOut, happened)).map(s => s.text).filter(s => !known.has(s));
-    happened = [theirs, ...own].filter(Boolean).join('\n');
-    auto = there.auto;
-  }
   for (const [key, value] of Object.entries(there)) {
     if (empty(draft[key])) draft[key] = value;
+    else if (['happened', 'edited'].includes(key)) draft[key] = mergeDayText('', value, draft[key]);
     else if (Array.isArray(value) && Array.isArray(draft[key])) {
       draft[key] = [...new Map([...value, ...draft[key]].map(x => [x?.id || x, x])).values()];
     }
   }
-  draft.happened = happened;
-  if (auto) draft.auto = auto; else delete draft.auto;
   editor.id = there.id;
   editor.saved = { ...there };
-  showDayText(form, happened);
-  form.dispatchEvent(new Event('day-joined'));   // journal.js draws the score, photos and names again
-}
-
-function showDayText(form, value) {
-  const box = form.querySelector('textarea[data-key="happened"]');
-  box.value = value;
-  autoGrow(box);
+  form.dispatchEvent(new Event('day-joined'));   // journal.js draws the day again
 }
 
 // ---------- The day's screen: the text and the box ----------
 
-function setupDayText(form, editor, saveSoon) {
+// save() → stored here and sent to the server. redraw() draws the day again (the text calls it too).
+function setupDayText(form, editor, { save, redraw }) {
   const { draft } = editor;
-  const text = form.querySelector('textarea[data-key="happened"]');
+  const text = form.querySelector('#day-text');
   const box = form.querySelector('#day-add');
   const button = form.querySelector('#day-add-button');
+  const story = () => keptDrafts().days[draft.date]?.story;
   // What's typed but not added yet waits on this device
   const waitingKey = () => `journal-box-${draft.date}`;
-  const keepWaiting = value => {
-    try { if (value) localStorage.setItem(waitingKey(), value); else localStorage.removeItem(waitingKey()); } catch { /* fine */ }
-  };
   const setBox = value => {
     box.value = value;
     button.disabled = !value.trim();
     autoGrow(box);
-    keepWaiting(value);
+    try { if (value) localStorage.setItem(waitingKey(), value); else localStorage.removeItem(waitingKey()); } catch { /* fine */ }
   };
-  const setText = value => {
-    draft.happened = value;
-    text.value = value;
-    autoGrow(text);
-  };
-  if (isAutoDay(draft) && !draft.auto) draft.auto = {};
   try { setBox(localStorage.getItem(waitingKey()) || ''); } catch { /* starts empty */ }
   box.addEventListener('input', () => setBox(box.value));
+
+  // Changing the text by hand makes it yours; what you typed before stays in "typed"
+  text.addEventListener('input', () => {
+    if (hasStory(draft)) {
+      draft.mine = true;
+      draft.editedFrom = story()?.text || '';
+    }
+    draft[textKey(draft)] = text.value;
+    draft.typed = allPlaced(draft);   // they were all in the text you changed
+    autoGrow(text);
+    save(true);
+  });
+
+  // force: another device's words are in it now, so it's drawn even while you type (the cursor stays)
+  function drawText(force) {
+    const typing = document.activeElement === text;
+    if (typing && !force) return;
+    const day = keptDrafts().days[draft.date];
+    const own = dayText(draft, story());
+    // Nothing written yet: what is known so far, only to read
+    const known = own || (hasStory(draft) && !dayIsOpen(draft.date)) || (!hasStory(draft) && editor.id) ? '' : day?.text || '';
+    const caret = text.selectionStart;
+    text.value = own || known;
+    text.readOnly = !own;
+    if (typing) text.setSelectionRange(caret, caret);
+    text.hidden = !text.value;
+    if (text.value) autoGrow(text);
+  }
+
+  const busy = on => {
+    box.disabled = on;
+    button.disabled = on || !box.value.trim();
+    button.textContent = on ? JOURNAL_WORDS.adding : JOURNAL_WORDS.add;
+  };
+
+  let synced = true;
+  const store = async () => { synced = await save(); };
+
+  // Ask the server for the story. true = it has everything now
+  async function ask(action) {
+    const day = draft.date;
+    if (!synced) return false;   // the server doesn't have your words yet
+    const answer = await askForStory(day, action);
+    if (answer && form.isConnected && draft.date === day) redraw();
+    return answer && (['undo', 'again'].includes(action) || !storyWaits(draft, story()));
+  }
+
+  // Add the line to a text of your own: first as typed, at the end; then where it belongs, if nothing changed meanwhile
+  async function addToOwnText(line) {
+    const key = textKey(draft);
+    const before = dayText({ ...draft, typed: draft.typed.filter(x => x.id !== line.id) });
+    const asTyped = appendLine(before, line.raw);
+    draft[key] = asTyped;
+    draft.typed = allPlaced(draft);
+    save();
+    redraw();
+    const found = await placeLine(before, line.raw);
+    if (!found || !form.isConnected || textKey(draft) !== key || draft[key] !== asTyped || document.activeElement === text) return false;
+    draft[key] = insertSentence(before, found.after, found.sentence);
+    draft.typed = draft.typed.map(x => (x.id === line.id ? { ...x, text: found.sentence } : x));
+    save();
+    redraw();
+    return true;
+  }
 
   button.addEventListener('click', async () => {
     const raw = box.value.trim();
     if (!raw) return;
-    // First as typed, at the end, and saved: whatever happens next, it's there
-    const before = text.value;
-    const asTyped = appendLine(before, raw);
-    const line = { id: crypto.randomUUID(), raw, text: raw, at: Date.now() };
-    const note = change => { draft.typed = (draft.typed || []).map(x => (x.id === line.id ? { ...x, ...change } : x)); };
-    setText(asTyped);
+    const question = form.querySelector('#day-question').dataset.question;
+    const line = { id: crypto.randomUUID(), raw, text: raw, at: Date.now(), ...(question ? { q: question } : {}) };
     draft.typed = [...(draft.typed || []), line];
     setBox('');
-    saveSoon();
     haptic();
-    box.disabled = true;
-    button.textContent = JOURNAL_WORDS.adding;
-    let placed = false;
-    try {
-      const response = await fetch(`${SERVER}/journal/insert`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: before, line: raw }), signal: AbortSignal.timeout(30000),
-      });
-      const answer = response.ok ? await response.json() : {};
-      const good = Number.isInteger(answer.after) && answer.after >= 0 && answer.after <= daySentences(before).length &&
-        typeof answer.sentence === 'string' && answer.sentence.trim();
-      // Something else was written meanwhile, or the screen was left: it stays as typed
-      if (good && form.isConnected && text.value === asTyped) {
-        setText(insertSentence(before, answer.after, answer.sentence));
-        note({ text: answer.sentence });
-        placed = true;
-        saveSoon();
-      }
-    } catch { /* offline or no answer: it stays as typed */ }
+    busy(true);
+    const own = !hasStory(draft);
+    let done;
+    if (own) done = await addToOwnText(line);
+    else {
+      redraw();
+      await store();
+      done = await ask();
+    }
     if (!form.isConnected) return;
-    box.disabled = false;
-    button.textContent = JOURNAL_WORDS.add;
-    showToast(placed ? JOURNAL_WORDS.addedLine : JOURNAL_WORDS.addedAsTyped, {
+    busy(false);
+    showToast(done ? JOURNAL_WORDS.addedLine : own ? JOURNAL_WORDS.addedAsTyped : JOURNAL_WORDS.addedWaits, {
       ms: 8000,
       action: TEXT.undo,
-      onAction: () => {
+      onAction: async () => {
         const added = (draft.typed || []).find(x => x.id === line.id);
         if (!form.isConnected || !added) return;
-        const without = takeOut(text.value, added.text);
-        if (without === text.value) return;   // changed by hand since: it stays
-        setText(without);
+        if (own) {
+          const key = textKey(draft);
+          const without = takeOut(draft[key] || '', added.text);
+          if (without === (draft[key] || '')) return;   // changed by hand since: it stays
+          draft[key] = without;
+        }
         draft.typed = draft.typed.filter(x => x.id !== line.id);
         if (!box.value.trim()) setBox(raw);
-        saveSoon();
+        redraw();
+        await store();
+        if (!own && done) ask('undo');
       },
     });
   });
 
-  return {
-    // Another date was picked: the old day's automatic sentences go, yours stay
-    clearAuto() {
-      if (!draft.auto) return;
-      setText(Object.values(draft.auto).reduce(takeOut, text.value));
-      draft.auto = {};
-    },
-    // New data came. Only shown for now: it is saved together with the next thing you do here.
-    // fresh: straight from the server. The copy kept on this device may be older than the entry's
-    // own sentences, so it only adds the ones that are missing.
-    refresh(latest, fresh) {
-      if (!latest?.length || !isAutoDay(draft) || document.activeElement === text || box.disabled) return;
-      const now = refreshAuto(text.value, draft.auto,
-        fresh ? latest : latest.map(([key, sentence]) => [key, draft.auto?.[key] ?? sentence]));
-      if ([editor.saved?.happened || '', editor.refreshedText].includes(text.value)) editor.refreshedText = now.text;
-      draft.auto = now.auto;
-      if (now.text !== text.value) setText(now.text);
-    },
-  };
+  // Back from your own text to the story: what you wrote in it by hand becomes a line of yours, so the story has it too
+  function backToStory() {
+    const known = new Set([draft.editedFrom || '', ...(draft.typed || []).flatMap(line => [line.text || '', line.raw])]
+      .flatMap(part => daySentences(part).map(s => s.text)));
+    const raw = daySentences(draft.edited || '').map(s => s.text).filter(sentence => !known.has(sentence)).join(' ');
+    if (raw) draft.typed = [...(draft.typed || []), { id: crypto.randomUUID(), raw, text: raw, at: Date.now() }];
+    draft.mine = false;
+  }
+
+  return { drawText, ask, store, backToStory };
+}
+
+// Today, before the evening: what's there is only so far
+function dayIsOpen(iso) {
+  return iso === toISODate(new Date()) && !!keptDrafts().days[iso]?.open;
+}
+
+// ---------- The server ----------
+
+async function postJournal(path, body, ms) {
+  try {
+    const response = await fetch(`${SERVER}${path}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(ms),
+    });
+    return response.ok ? await response.json() : null;
+  } catch {
+    return null;   // offline
+  }
+}
+
+// The day's story, brought up to date (action: '' | 'again' | 'undo'). Kept here for when it's offline.
+async function askForStory(day, action = '') {
+  const answer = await postJournal('/journal/story', { date: day, action }, 90000);
+  if (!answer?.story) return false;
+  keepStory(day, answer.story);
+  return true;
+}
+
+// Where a line belongs in your own text: { after, sentence }, or null
+async function placeLine(text, line) {
+  const answer = await postJournal('/journal/insert', { text, line }, 30000);
+  const good = answer && Number.isInteger(answer.after) && answer.after >= 0 && answer.after <= daySentences(text).length &&
+    typeof answer.sentence === 'string' && answer.sentence.trim();
+  return good ? answer : null;
 }

@@ -7,7 +7,7 @@
 
 // Which parts of an item are searched
 const SEARCH_FIELDS = ['title', 'text', 'lyrics', 'ingredients', 'steps', 'tags', 'recommendedBy',
-                       'happened', 'good', 'hard', 'tomorrow', 'answer', 'people', 'places', 'ideas', 'given', 'author'];
+                       'happened', 'good', 'hard', 'tomorrow', 'answer', 'people', 'places', 'ideas', 'given', 'author', 'edited', 'typedWords'];
 
 // Remembered while the app is open, so after opening a result
 // and going back, your search is still there
@@ -18,7 +18,13 @@ function searchTerms(query) {
   return query.toLowerCase().split(/\s+/).filter(Boolean);
 }
 
+// The journal's lines as you typed them (journaltext.js)
+function withTypedWords(item) {
+  return item.typed ? { ...item, typedWords: item.typed.map(line => line.raw).join('\n') } : item;
+}
+
 function itemMatches(item, terms) {
+  item = withTypedWords(item);
   const everything = SEARCH_FIELDS.map(field => item[field] || '').join('\n').toLowerCase();
   return terms.every(term => everything.includes(term));
 }
@@ -39,6 +45,7 @@ function highlight(text, terms) {
 
 // The line (in lyrics, notes, ingredients…) where a search word was found
 function matchingLine(item, terms) {
+  item = withTypedWords(item);
   for (const field of SEARCH_FIELDS) {
     if (field === 'title') continue;
     const value = String(item[field] || '');

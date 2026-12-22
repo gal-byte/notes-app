@@ -1,17 +1,16 @@
 // ============================================================
 // JOURNAL (יומן)
-// One entry per day. The day's text writes itself from what the server
-// knows (journaldraft.js, journaltext.js); you add only what's missing, in
-// one box, and a 1-10 score. Under "עוד": date, photos and a video, people,
-// places, a quote, recordings, workouts, food. Older entries also show
-// their own fields (the day's question, a good thing, a hard thing).
+// One entry per day: the score, the best photo, a short story (journaltext.js),
+// at most one unusual thing, and the question of the day with one box, which
+// takes anything else too. Folded under "פרטי היום": the plain facts, your own
+// words as typed, and (עוד) everything that is rarely needed.
 //
 //   #/journal/today, #/journal/2026-11-18  → that day's entry
 //                                            (a new one if there's none)
 // The title is made by itself ("יום ג׳ 18.11"). Any past day can be
 // filled in. Photos are files on the home server (photos.js).
 //
-// At 21:00 the home server says once that the day is ready (only when
+// In the evening (23:00, the hour is in settings) the home server says once that the day is ready (only when
 // today has no entry) and "לפני שנה היום" in the morning
 // (journal.py in ~/notify). Both can be turned off in settings.
 //
@@ -19,7 +18,7 @@
 // ============================================================
 
 // Shown at the bottom of settings, to tell which version a phone runs
-const APP_VERSION = '22.12 · 2';
+const APP_VERSION = '22.12 · 3';
 
 const JOURNAL_WORDS = {
   today: 'היום',
@@ -35,7 +34,20 @@ const JOURNAL_WORDS = {
   places: 'מקומות',
   addPeople: 'מי היה?',
   addPlaces: 'איפה היית?',
-  missing: 'מה חסר?',
+  addMore: 'להוסיף משהו',
+  addedWaits: 'נשמר. ייכנס לסיפור כשהשרת יענה',
+  noScore: 'ציון',
+  soFar: 'עד עכשיו',
+  storyTonight: 'הסיפור של היום ייכתב בערב',
+  details: 'פרטי היום',
+  ownWords: 'המילים שלך',
+  removeLine: 'להוריד את מה שכתבת?',
+  makeStory: 'לכתוב את היום הזה כסיפור',
+  backToOwn: 'חזרה לטקסט שלי',
+  storyAgain: 'לכתוב את הסיפור מחדש',
+  storyBefore: 'לגרסה הקודמת',
+  storyBack: 'חזרה לסיפור האוטומטי',
+  storyFailed: 'השרת לא ענה, אפשר לנסות שוב',
   add: 'הוספה',
   adding: 'רגע…',
   addedLine: 'נוסף',
@@ -60,7 +72,8 @@ const JOURNAL_WORDS = {
   quoteHint: 'משפט ששמעת או קראת היום',
   quoteBy: 'מי אמר?',
   empty: 'עוד אין כאן כלום',
-  eveningTitle: 'היומן מוכן בערב (21:00)',
+  eveningTitle: 'היומן מוכן בערב',
+  eveningHour: 'השעה',
   eveningSub: 'רק אם עוד לא כתבת היום',
   morningTitle: 'זיכרונות בבוקר',
   morningSub: '"לפני שנה היום" עם תמונה',
@@ -139,7 +152,7 @@ const JOURNAL_TEXTS = ['happened', 'good', 'hard', 'tomorrow'];
 
 function journalHasContent(entry) {
   return !!(entry.score || entry.video || (entry.photos || []).length || (entry.people || []).length || (entry.places || []).length ||
-    (entry.voices || []).length || [...JOURNAL_TEXTS, 'answer', 'quote'].some(key => (entry[key] || '').trim()));
+    (entry.voices || []).length || (entry.typed || []).length || [...JOURNAL_TEXTS, 'edited', 'answer', 'quote'].some(key => (entry[key] || '').trim()));
 }
 
 // For search and sharing (sections.js reads these)
@@ -214,8 +227,8 @@ function journalRows(entries, framed = false) {
 }
 
 // autoDraft: the day's automatic draft, for what the entry itself doesn't have (journaldraft.js)
-function journalRow(entry, framed = false, autoDraft = null) {
-  const text = isAutoDay(entry) ? refreshAuto(entry.happened, entry.auto, autoDraft?.auto).text : entry.happened;
+function journalRow(entry, framed = false, autoDraft = keptDrafts().days[entry.date]) {
+  const text = dayText(entry, autoDraft?.story);
   const first = [text, entry.good, entry.hard, entry.tomorrow, entry.answer].map(value => (value || '').trim()).find(Boolean) || autoDraft?.text || '';
   const pictures = [...(entry.photos || []), ...(entry.video ? [entry.video] : [])].slice(0, framed ? 1 : 2);
   const thumbs = pictures.map(id => framed
@@ -445,67 +458,71 @@ function setupJournalScreen() {
 
 // ---------- The entry screen ----------
 
-// The day's text, the box for what's missing, the score. Everything else is under "עוד".
 function journalEditorHtml(draft) {
   const area = (key, label) => ((draft[key] || '').trim() ? `
     <label class="text-block">
       <span class="label">${label}</span>
       <textarea data-key="${key}" dir="auto" rows="2">${escapeHtml(draft[key])}</textarea>
     </label>` : '');
-  const quote = `
-      <div class="text-block journal-quote">
-        <span class="label">${JOURNAL_WORDS.quoteOfDay}</span>
-        <textarea data-key="quote" dir="auto" rows="1" placeholder="${JOURNAL_WORDS.quoteHint}">${escapeHtml(draft.quote || '')}</textarea>
-        <input type="text" class="journal-quote-by" data-key="quoteBy" dir="auto" placeholder="${JOURNAL_WORDS.quoteBy}" value="${escapeHtml(draft.quoteBy || '')}">
-      </div>`;
-  const hasPhotos = !!(draft.video || draft.photos?.length);
-  const photos = `
-      <div class="journal-photos tier-frame ${draft.score ? `tier-${scoreTier(draft.score)}` : ''}" id="journal-photos">${journalPhotosHtml(draft)}</div>`;
-
   return `
     <form class="editor journal-editor" id="editor">
-      <h2 class="journal-title" id="journal-title">${escapeHtml(journalTitle(draft.date))}</h2>
-      <label class="text-block">
-        <textarea data-key="happened" dir="auto" rows="2" aria-label="${JOURNAL_WORDS.happened}">${escapeHtml(draft.happened || '')}</textarea>
-      </label>
-      <div id="journal-draft"></div>
-      ${hasPhotos ? photos : ''}
-      <span class="label">${JOURNAL_WORDS.missing}</span>
-      <div class="day-add">
-        <textarea id="day-add" dir="auto" rows="1" maxlength="1000" aria-label="${JOURNAL_WORDS.missing}"></textarea>
-        <button type="button" class="pill-button approve" id="day-add-button" disabled>${JOURNAL_WORDS.add}</button>
+      <div class="day-head" id="score-field">
+        <h2 class="journal-title" id="journal-title">${escapeHtml(journalTitle(draft.date))}</h2>
+        <button type="button" class="day-score" id="day-score" aria-expanded="false" aria-label="${JOURNAL_WORDS.score}">${dayScoreHtml(draft.score)}</button>
+        <div class="score-buttons" hidden>${scoreButtons(draft.score)}</div>
       </div>
-      <div class="score-field" id="score-field">
-        <span class="label">${JOURNAL_WORDS.score}</span>
-        <div class="score-buttons">${scoreButtons(draft.score)}</div>
-      </div>
-      ${area('answer', escapeHtml(draft.question || questionFor(draft.date || toISODate(new Date()))))}
-      ${area('good', JOURNAL_WORDS.good)}
-      ${area('hard', JOURNAL_WORDS.hard)}
-      ${area('tomorrow', JOURNAL_WORDS.tomorrow)}
-      ${(draft.tomorrow || '').trim() ? `<div id="tomorrow-reminder">${tomorrowButtonHtml(draft)}</div>` : ''}
-      ${(draft.quote || '').trim() ? quote : ''}
-      <details class="creami-more" id="journal-more">
-        <summary>${JOURNAL_WORDS.more}</summary>
-        <div class="props">
-          <label class="prop">${icon('calendar')}<span class="prop-name">תאריך</span>
-            <input type="date" class="prop-input" data-key="date" value="${escapeHtml(draft.date || '')}" max="${toISODate(new Date())}"></label>
+      <div id="day-hero"></div>
+      <p class="day-tonight" id="day-so-far" hidden>${JOURNAL_WORDS.soFar}</p>
+      <textarea class="day-text" id="day-text" dir="auto" rows="1" aria-label="${JOURNAL_WORDS.happened}" hidden></textarea>
+      <p class="day-tonight" id="day-tonight" hidden>${JOURNAL_WORDS.storyTonight}</p>
+      <div id="day-story-button"></div>
+      <p class="day-notice" id="day-notice" dir="auto" hidden></p>
+      <div class="day-ask">
+        <p id="day-question"></p>
+        <div class="day-add">
+          <textarea id="day-add" dir="auto" rows="1" maxlength="1000" aria-labelledby="day-question"></textarea>
+          <button type="button" class="pill-button approve" id="day-add-button" disabled>${JOURNAL_WORDS.add}</button>
         </div>
-        ${hasPhotos ? '' : photos}
-        ${chipsFieldHtml('people', JOURNAL_WORDS.people, JOURNAL_WORDS.addPeople, draft.people || [])}
-        ${chipsFieldHtml('places', JOURNAL_WORDS.places, JOURNAL_WORDS.addPlaces, draft.places || [])}
-        ${(draft.quote || '').trim() ? '' : quote}
-        ${voiceFieldHtml(draft.voices)}
-        <div id="journal-route"></div>
-        <div id="journal-workouts"></div>
-        <div id="journal-food"></div>
-        <div id="journal-movies"></div>
-      </details>
-      <div class="editor-actions">
-        <button type="button" class="text-button" id="share-button">${icon('share', 'inline')} ${TEXT.share}</button>
-        <button type="button" class="text-button danger" id="delete-button">${TEXT.deleteItem}</button>
       </div>
+      <details class="creami-more" id="journal-more">
+        <summary>${JOURNAL_WORDS.details}</summary>
+        <div id="day-details"></div>
+        <div id="day-words"></div>
+        ${area('answer', escapeHtml(draft.question || questionFor(draft.date || toISODate(new Date()))))}
+        ${area('good', JOURNAL_WORDS.good)}
+        ${area('hard', JOURNAL_WORDS.hard)}
+        ${area('tomorrow', JOURNAL_WORDS.tomorrow)}
+        ${(draft.tomorrow || '').trim() ? `<div id="tomorrow-reminder">${tomorrowButtonHtml(draft)}</div>` : ''}
+        <details class="creami-more day-rest">
+          <summary>${JOURNAL_WORDS.more}</summary>
+          <div id="day-story-actions"></div>
+          <div class="props">
+            <label class="prop">${icon('calendar')}<span class="prop-name">תאריך</span>
+              <input type="date" class="prop-input" data-key="date" value="${escapeHtml(draft.date || '')}" max="${toISODate(new Date())}"></label>
+          </div>
+          <div class="journal-photos tier-frame ${draft.score ? `tier-${scoreTier(draft.score)}` : ''}" id="journal-photos">${journalPhotosHtml(draft)}</div>
+          ${chipsFieldHtml('people', JOURNAL_WORDS.people, JOURNAL_WORDS.addPeople, draft.people || [])}
+          ${chipsFieldHtml('places', JOURNAL_WORDS.places, JOURNAL_WORDS.addPlaces, draft.places || [])}
+          <div class="text-block journal-quote">
+            <span class="label">${JOURNAL_WORDS.quoteOfDay}</span>
+            <textarea data-key="quote" dir="auto" rows="1" placeholder="${JOURNAL_WORDS.quoteHint}">${escapeHtml(draft.quote || '')}</textarea>
+            <input type="text" class="journal-quote-by" data-key="quoteBy" dir="auto" placeholder="${JOURNAL_WORDS.quoteBy}" value="${escapeHtml(draft.quoteBy || '')}">
+          </div>
+          ${voiceFieldHtml(draft.voices)}
+          <div id="journal-workouts"></div>
+          <div id="journal-food"></div>
+          <div id="journal-movies"></div>
+          <div class="editor-actions">
+            <button type="button" class="text-button" id="share-button">${icon('share', 'inline')} ${TEXT.share}</button>
+            <button type="button" class="text-button danger" id="delete-button">${TEXT.deleteItem}</button>
+          </div>
+        </details>
+      </details>
     </form>`;
+}
+
+function dayScoreHtml(score) {
+  return score ? scoreBadge(score) : `<span class="score-badge none">${JOURNAL_WORDS.noScore}</span>`;
 }
 
 function scoreButtons(score) {
@@ -586,15 +603,27 @@ async function usedBefore(key) {
 function setupJournalEditor(form, editor, saveSoon) {
   const draft = editor.draft;
 
-  // Score: tap a number; tap it again to clear
-  form.querySelector('#score-field').addEventListener('click', event => {
+  // Score: the badge opens 1-10, and choosing closes it. The same number again clears it
+  const scoreRow = form.querySelector('.score-buttons');
+  const scoreBadgeButton = form.querySelector('#day-score');
+  const showScores = open => {
+    scoreRow.hidden = !open;
+    scoreBadgeButton.setAttribute('aria-expanded', open);
+  };
+  function drawScore() {
+    scoreRow.innerHTML = scoreButtons(draft.score);
+    scoreBadgeButton.innerHTML = dayScoreHtml(draft.score);
+    form.querySelector('#journal-photos').className =
+      `journal-photos tier-frame ${draft.score ? `tier-${scoreTier(draft.score)}` : ''}`;
+  }
+  scoreBadgeButton.addEventListener('click', () => showScores(scoreRow.hidden));
+  scoreRow.addEventListener('click', event => {
     const button = event.target.closest('[data-score]');
     if (!button) return;
     const score = Number(button.dataset.score);
     draft.score = draft.score === score ? 0 : score;
-    form.querySelector('.score-buttons').innerHTML = scoreButtons(draft.score);
-    form.querySelector('#journal-photos').className =
-      `journal-photos tier-frame ${draft.score ? `tier-${scoreTier(draft.score)}` : ''}`;
+    drawScore();
+    showScores(false);
     haptic(5);
     saveSoon();
   });
@@ -615,7 +644,6 @@ function setupJournalEditor(form, editor, saveSoon) {
     }
     savedDate = iso;
     form.querySelector('#journal-title').textContent = journalTitle(iso);
-    dayText.clearAuto();
     showDraft(iso);
     showFood(iso);
     showMovies(iso);
@@ -628,32 +656,102 @@ function setupJournalEditor(form, editor, saveSoon) {
     form.querySelector('#journal-workouts').innerHTML = dayActivityHtml(day, workouts);
   }
 
-  // What the server knows about the day: the copy kept here right away, the server's when it comes
-  const draftBox = form.querySelector('#journal-draft');
-  const dayText = setupDayText(form, editor, saveSoon);   // journaltext.js
-  const chipFields = [];
-  setupDraftPhotos(draftBox);
+  // Saved here, and on the server too before it is asked to write (typing: only soon). true = it got there
+  const save = async typing => {
+    saveSoon();
+    if (typing) return;
+    await flushEditor();
+    if (!hasStory(draft)) return true;
+    // One that already started may not have this change; and with no connection don't wait long
+    const sent = (async () => { if (syncRunning) await syncRunning; return syncNow(); })();
+    return await Promise.race([sent, new Promise(done => setTimeout(done, 15000, 'slow'))]) === 'ok';
+  };
+
+  // The day itself: drawn from the copy kept here right away, and again when the server answers
   let drawnDraft = null;
+  const chipFields = [];
+  const storyBox = form.querySelector('#day-story-actions');
+  const text = setupDayText(form, editor, { save, redraw: () => drawDay() });   // journaltext.js
+  function drawDay(force = false) {
+    const day = draft.date || toISODate(new Date());
+    drawnDraft = keptDrafts().days[day] || null;
+    const story = drawnDraft?.story;
+    drawDayHero(form.querySelector('#day-hero'), draft, drawnDraft);
+    text.drawText(force);
+    const shown = !form.querySelector('#day-text').hidden;
+    form.querySelector('#day-so-far').hidden = !(shown && hasStory(draft) && dayIsOpen(day));
+    form.querySelector('#day-tonight').hidden = !(!shown && hasStory(draft) && day === toISODate(new Date()));
+    const notice = form.querySelector('#day-notice');
+    notice.textContent = drawnDraft?.notices?.[0] || '';
+    notice.hidden = !notice.textContent;
+
+    // The question, until it's answered; then only the box
+    const answered = (draft.answer || '').trim() || (draft.typed || []).some(line => line.q);
+    const question = form.querySelector('#day-question');
+    question.dataset.question = answered ? '' : drawnDraft?.question || questionFor(day);
+    question.textContent = question.dataset.question || JOURNAL_WORDS.addMore;
+    question.className = answered ? 'day-more' : '';
+
+    form.querySelector('#day-details').innerHTML = dayDetailsHtml(draft, drawnDraft);
+    const lines = ownLines(draft);
+    form.querySelector('#day-words').innerHTML = lines.length ? sectionLabel(JOURNAL_WORDS.ownWords) + `<ul class="day-words">${lines.map(line => `
+      <li dir="auto">${line.question ? `<small>${escapeHtml(line.question)}</small>` : ''}<span>${escapeHtml(line.text)}</span>${
+        line.id ? `<button type="button" data-remove-line="${escapeHtml(line.id)}" aria-label="${TEXT.deleteItem}">${icon('x')}</button>` : ''}</li>`).join('')}</ul>` : '';
+    const action = (name, label) => `<button type="button" class="text-button" data-story="${name}">${label}</button>`;
+    // A day from before the stories, with automatic sentences in it: it can become one
+    form.querySelector('#day-story-button').innerHTML = !hasStory(draft) && !draft.mine && draft.autoText ? action('rewrite', JOURNAL_WORDS.makeStory) : '';
+    storyBox.innerHTML = [
+      draft.mine ? action('back', JOURNAL_WORDS.storyBack) : '',
+      hasStory(draft) && story?.text ? action('again', JOURNAL_WORDS.storyAgain) : '',
+      hasStory(draft) && story?.canUndo ? action('undo', JOURNAL_WORDS.storyBefore) : '',
+      draft.rewrite && !draft.mine ? action('own', JOURNAL_WORDS.backToOwn) : '',
+    ].join('');
+    chipFields.forEach(redraw => redraw());
+  }
+
   async function showDraft(iso) {
     const day = iso || toISODate(new Date());
-    const draw = () => {
-      drawnDraft = keptDrafts().days[day] || null;
-      draftBox.innerHTML = draftHtml(drawnDraft, !isAutoDay(draft));
-      form.querySelector('#journal-route').innerHTML = draftRouteHtml(drawnDraft?.route);
-      dayText.refresh(drawnDraft?.auto);
-      chipFields.forEach(redraw => redraw());
-    };
-    draw();
+    drawDay();
     showWorkouts(day);
     const answer = await loadDrafts(day, day, true);
     if (!form.isConnected || (draft.date || day) !== day) return;
-    // Compared with what's drawn: the list's own request may have brought it first
-    if (JSON.stringify(keptDrafts().days[day] || null) !== JSON.stringify(drawnDraft)) draw();
-    if (answer !== null) dayText.refresh(drawnDraft?.auto, true);
+    drawDay();
+    // Something of yours isn't in the story yet (it was offline then): now
+    if (answer !== null && editor.id && storyWaits(draft, drawnDraft?.story)) {
+      await text.store();
+      text.ask('open');
+    }
   }
   showDraft(draft.date);
+
+  // The story's own buttons
+  form.addEventListener('click', async event => {
+    const name = event.target.closest('[data-story]')?.dataset.story;
+    if (name) {
+      event.target.disabled = true;
+      if (name === 'rewrite' || name === 'own') draft.rewrite = name === 'rewrite';
+      if (name === 'back') text.backToStory();
+      if (name !== 'undo' && name !== 'again') drawDay();
+      await text.store();
+      if (name === 'own') return;
+      const done = await text.ask(['again', 'undo'].includes(name) ? name : '');
+      if (!form.isConnected) return;
+      if (!done) showToast(JOURNAL_WORDS.storyFailed);
+      drawDay();
+      return;
+    }
+    const line = event.target.closest('[data-remove-line]')?.dataset.removeLine;
+    if (line && confirm(JOURNAL_WORDS.removeLine)) {
+      const gone = draft.typed.find(x => x.id === line);
+      if (!hasStory(draft)) draft[textKey(draft)] = takeOut(draft[textKey(draft)] || '', gone.text);
+      draft.typed = draft.typed.filter(x => x.id !== line);
+      drawDay();
+      await text.store();
+      if (hasStory(draft)) text.ask();
+    }
+  });
   form.querySelector('#journal-more').addEventListener('toggle', event =>
-    event.currentTarget.querySelectorAll('textarea').forEach(autoGrow));
+    event.currentTarget.querySelectorAll('textarea').forEach(autoGrow), true);
 
   // That day's calories and protein from ארוחות (read-only; tap opens the meals)
   async function showFood(iso) {
@@ -698,6 +796,7 @@ function setupJournalEditor(form, editor, saveSoon) {
   const photosBox = form.querySelector('#journal-photos');
   let making = null;
   function redrawPhotos() {
+    drawDayHero(form.querySelector('#day-hero'), draft, drawnDraft);
     photosBox.innerHTML = journalPhotosHtml(draft, making);
     fillJournalPhotos(photosBox);
     fillJournalVideos(photosBox);
@@ -806,7 +905,7 @@ function setupJournalEditor(form, editor, saveSoon) {
     const used = await usedBefore(key);
 
     // What the server knows is already there; it becomes your list only when you change it
-    const shown = () => (isAutoDay(draft) ? namesOf(draft, key, drawnDraft) : draft[key] || []);
+    const shown = () => (hasStory(draft) ? namesOf(draft, key, drawnDraft) : draft[key] || []);
     function redraw() {
       const values = shown();
       field.querySelector('.chips-selected').innerHTML = values.map(v => chipHtml(v, true)).join('');
@@ -848,9 +947,9 @@ function setupJournalEditor(form, editor, saveSoon) {
 
   // This screen joined an entry that came from another device (journaltext.js)
   form.addEventListener('day-joined', () => {
-    form.querySelector('.score-buttons').innerHTML = scoreButtons(draft.score);
+    drawScore();
     redrawPhotos();
-    chipFields.forEach(redraw => redraw());
+    drawDay(true);
   });
 
   fillJournalPhotos(form);
@@ -869,7 +968,9 @@ async function journalSettingsHtml() {
   return sectionLabel(JOURNAL_WORDS.journalSettings) + rowList([
     settingRow({ id: 'set-evening', iconName: 'book', title: JOURNAL_WORDS.eveningTitle,
       sub: disabled ? TEXT.syncNoServer : JOURNAL_WORDS.eveningSub,
-      end: switchHtml('journal-evening', options?.evening, disabled) }),
+      end: `<select class="journal-hour" data-journal-hour aria-label="${JOURNAL_WORDS.eveningHour}" ${disabled ? 'disabled' : ''}>${[20, 21, 22, 23].map(hour =>
+        `<option value="${hour}"${hour === (options?.eveningHour ?? 23) ? ' selected' : ''}>${hour}:00</option>`).join('')}</select>${
+        switchHtml('journal-evening', options?.evening, disabled)}` }),
     settingRow({ id: 'set-morning', iconName: 'sparkle', title: JOURNAL_WORDS.morningTitle,
       sub: disabled ? '' : JOURNAL_WORDS.morningSub,
       end: switchHtml('journal-morning', options?.morning, disabled) }),
@@ -877,6 +978,17 @@ async function journalSettingsHtml() {
     ...await stravaSettingsRows(),
   ]);
 }
+
+document.addEventListener('change', async event => {
+  const box = event.target.closest?.('[data-journal-hour]');
+  if (!box) return;
+  const hour = Number(box.value);
+  const result = await postToServer('/journal/settings', { eveningHour: hour }).catch(() => null);
+  if (result?.eveningHour !== hour) {
+    box.value = result?.eveningHour ?? box.querySelector('[selected]')?.value;
+    showToast(TEXT.syncNoServer);
+  }
+});
 
 async function changeJournalSetting(name, on) {
   const key = name === 'journal-evening' ? 'evening' : 'morning';

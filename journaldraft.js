@@ -1,16 +1,16 @@
 // ============================================================
 // WHAT THE SERVER KNOWS ABOUT EACH DAY
 // The home server puts together every day from what was recorded anyway
-// (journal_draft.py in ~/notify): sentences (where, with whom, sleep, run,
-// steps, meals, movies, PC time), people, places, the route and a few photos.
-// The sentences are the day's text (journaltext.js), and only they are
-// updated when later data comes. The photos stay on the home server.
+// (journal_draft.py in ~/notify): the story (journal_story.py, journaltext.js),
+// a question, the details (places, runs, steps, meals, PC time...), the
+// route and a few photos. The photos stay on the home server.
 // The last drafts seen are kept on the device for when it's offline.
 // ============================================================
 
 const DRAFT_WORDS = {
   more: 'עוד ימים',
-  enlarge: 'הגדלת התמונה',
+  enlarge: 'כל התמונות של היום',
+  close: 'סגירה',
   route: 'המסלול של היום',
 };
 const DRAFT_DAYS = 60;          // how many days back the list asks for, and how many "עוד ימים" adds
@@ -27,7 +27,7 @@ function keptDrafts() {
 }
 
 // Ask the server for these days. True when something is different from the copy here, null when there's no answer.
-// todayToo: today as it is by now (the day's screen); the list shows today only from 21:00.
+// todayToo: today as it is by now (the day's screen); the list shows today only from the evening.
 async function loadDrafts(from, to, todayToo = false) {
   try {
     const response = await fetch(`${SERVER}/journal/drafts?from=${from}&to=${to}${todayToo ? '&today=1' : ''}`, { signal: AbortSignal.timeout(6000) });
@@ -46,6 +46,12 @@ async function loadDrafts(from, to, todayToo = false) {
   } catch {
     return null;   // offline: the copy stays
   }
+}
+
+function keepStory(day, story) {
+  const kept = keptDrafts();
+  kept.days[day] = { date: day, photos: [], ...kept.days[day], story };
+  try { localStorage.setItem('journal-drafts', JSON.stringify(kept)); } catch { /* full: fine */ }
 }
 
 function daysAgo(n) {
@@ -81,17 +87,78 @@ function draftRouteHtml(route) {
     </figure>`;
 }
 
-// Under the day's text: photos and what was unusual. An entry from before the text wrote itself
-// keeps its own words, and what the server knows is shown here above them.
-function draftHtml(draft, withText) {
-  if (!draft) return '';
-  const text = withText && draft.text ? `<p dir="auto">${escapeHtml(draft.text)}</p>` : '';
-  const notices = (draft.notices || []).map(line => `<p class="draft-notice" dir="auto">✨ ${escapeHtml(line)}</p>`).join('');
-  const photos = (draft.photos || []).map(id => `
-    <button type="button" class="draft-photo" data-draft-photo="${escapeHtml(id)}" aria-label="${DRAFT_WORDS.enlarge}">
-      <img src="${escapeHtml(draftPhotoSrc(id))}" alt=""></button>`).join('');
-  if (!text && !notices && !photos) return '';
-  return `<div class="journal-draft">${text}${notices}${photos ? `<div class="draft-photos">${photos}</div>` : ''}</div>`;
+// "פרטי היום": the plain facts, one row each. People and places are yours if you changed them.
+const DETAIL_WORDS = {
+  places: 'מקומות', people: 'אנשים', workout: 'אימון', steps: 'צעדים', sleep: 'שינה', meals: 'אוכל', watched: 'צפייה', pc: 'מחשב', sites: 'אתרים',
+};
+function dayDetailsHtml(entry, draft) {
+  const known = new Map(draft?.details || []);
+  const rows = Object.entries(DETAIL_WORDS).map(([key, label]) => {
+    const value = ['places', 'people'].includes(key) ? namesOf(entry, key, draft).join(', ') : known.get(key);
+    const row = value ? `<div><dt>${label}</dt><dd dir="auto">${escapeHtml(value)}</dd></div>` : '';
+    return key === 'places' ? row + draftRouteHtml(draft?.route) : row;
+  }).join('');
+  return rows ? `<dl class="day-details">${rows}</dl>` : '';
+}
+
+// ---------- The day's photos: yours and the ones the server found ----------
+
+// The best one first: your first photo, else the server's pick
+function dayPhotos(entry, draft) {
+  const own = (entry.photos || []).map(id => ({ own: id }));
+  const found = [...(draft?.photos || [])].sort((a, b) => (b === draft.best) - (a === draft.best)).map(id => ({ found: id }));
+  return [...own, ...found];
+}
+
+async function fillDayPhoto(img, photo) {
+  const src = photo.own ? await journalPhotoBlob(photo.own, false).then(blob => blob && photoUrl(blob)) : draftPhotoSrc(photo.found, false);
+  if (src) img.src = src;
+  else img.dispatchEvent(new Event('error'));
+}
+
+// One large picture; the rest open from it. A photo that's gone leaves no empty space.
+function drawDayHero(box, entry, draft) {
+  const photos = dayPhotos(entry, draft);
+  const now = JSON.stringify([photos, entry.video]);
+  if (box.dataset.now === now) return;
+  box.dataset.now = now;
+  if (!photos.length) {
+    box.innerHTML = entry.video ? `<div class="journal-video"><video data-video-id="${escapeHtml(entry.video)}" controls playsinline preload="metadata"></video></div>` : '';
+    fillJournalVideos(box);
+    return;
+  }
+  const count = photos.length + (entry.video ? 1 : 0);
+  box.innerHTML = `<button type="button" class="day-hero" aria-label="${DRAFT_WORDS.enlarge}"><img alt="">${count > 1 ? `<span>${count}</span>` : ''}</button>`;
+  const img = box.querySelector('img');
+  let shown = 0;
+  img.addEventListener('error', () => {   // that one is gone or can't be reached: the next one
+    shown += 1;
+    if (shown < photos.length) { fillDayPhoto(img, photos[shown]); return; }
+    box.replaceChildren();
+    delete box.dataset.now;
+  });
+  box.querySelector('button').addEventListener('click', () => openDayPhotos(photos, entry.video));
+  fillDayPhoto(img, photos[0]);
+}
+
+// All of them, across the screen; swipe between them, tap or go back to close
+function openDayPhotos(photos, video) {
+  const view = document.createElement('dialog');
+  view.className = 'day-viewer';
+  view.innerHTML = `<div>${photos.map(() => '<figure><img alt=""></figure>').join('')}${
+    video ? `<figure><video data-video-id="${escapeHtml(video)}" controls playsinline preload="metadata"></video></figure>` : ''}</div>
+    <button type="button" aria-label="${DRAFT_WORDS.close}">${icon('x')}</button>`;
+  document.body.append(view);
+  view.querySelectorAll('img').forEach((img, i) => {
+    img.addEventListener('error', () => img.parentElement.remove(), { once: true });
+    fillDayPhoto(img, photos[i]);
+  });
+  fillJournalVideos(view);
+  const close = () => view.close();
+  window.addEventListener('hashchange', close, { once: true });
+  view.addEventListener('close', () => { window.removeEventListener('hashchange', close); view.remove(); });
+  view.addEventListener('click', event => { if (!event.target.closest('video')) close(); });
+  view.showModal();
 }
 
 // ---------- People and places: filled in from what the server knows ----------
@@ -99,31 +166,19 @@ function draftHtml(draft, withText) {
 // Your own list, or else what the server knows. An empty list you left on such a day stays empty.
 function namesOf(entry, key, autoDraft = keptDrafts().days[entry.date]) {
   if (entry[key]?.length) return entry[key];
-  return entry[key] && entry.auto ? [] : autoDraft?.[key] || [];
-}
-
-// Tap a photo: big, across the screen. Tap again: small. A photo that's gone disappears.
-function setupDraftPhotos(box) {
-  box.addEventListener('click', event => {
-    const button = event.target.closest('[data-draft-photo]');
-    if (!button) return;
-    const big = button.classList.toggle('big');
-    if (big) button.querySelector('img').src = draftPhotoSrc(button.dataset.draftPhoto, false);
-  });
-  hideMissingDraftPhotos(box);
-}
-
-function hideMissingDraftPhotos(box) {
-  box.addEventListener('error', event => {
-    if (event.target.matches?.('[data-draft-photo] img')) event.target.parentElement.remove();
-    else if (event.target.matches?.('img[data-draft-thumb]')) event.target.remove();
-  }, true);
+  return entry[key] && (entry.date || '') >= STORY_FROM ? [] : autoDraft?.[key] || [];
 }
 
 // ---------- The journal's list: written days and days that only have a draft ----------
 
+function hideMissingDraftPhotos(box) {
+  box.addEventListener('error', event => {
+    if (event.target.matches?.('img[data-draft-thumb]')) event.target.remove();
+  }, true);
+}
+
 function draftThumb(draft) {
-  const id = draft?.photos?.[0];
+  const id = draft?.best || draft?.photos?.[0];
   return id ? `<img class="thumb journal-thumb" data-draft-thumb src="${escapeHtml(draftPhotoSrc(id))}" loading="lazy" alt="">` : '';
 }
 
@@ -133,7 +188,7 @@ function draftRow(draft) {
     <a class="row" href="#/journal/${draft.date}">
       <span class="row-main">
         <span class="row-title">${escapeHtml(journalTitle(draft.date))}</span>
-        ${draft.text ? `<span class="row-sub">${escapeHtml(draft.text)}</span>` : ''}
+        ${draft.story?.text || draft.text ? `<span class="row-sub">${escapeHtml(draft.story?.text || draft.text)}</span>` : ''}
       </span>
       ${thumb ? `<span class="row-end">${thumb}</span>` : ''}
     </a>`;

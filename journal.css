@@ -31,12 +31,43 @@
 .journal-today small { grid-column: 2; font-size: 14px; opacity: .85; }
 .journal-today.done { color: var(--accent); background: var(--accent-soft); }
 
-/* The automatic draft of the day (journaldraft.js) */
-.journal-draft { margin: 2px var(--side) 8px; }
-.journal-draft p { margin: 0; line-height: 1.5; }
-.draft-photos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-.journal-draft * + .draft-photos, .journal-draft * + .draft-route { margin-top: 10px; }
-.journal-draft .draft-notice { margin-top: 6px; font-weight: 600; }
+/* The day's page (journal.js): title and score, photo, story, one unusual thing, the question */
+.day-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; margin: 4px var(--side) 0; }
+.day-head .journal-title { margin: 0; }
+.day-head .score-buttons { flex-basis: 100%; padding: 12px 0 4px; }
+.day-score { display: grid; place-items: center; min-width: 44px; min-height: 44px; margin-inline-end: -8px; padding: 0 8px; font: inherit; background: none; border: none; }
+.day-score .score-badge { min-width: 34px; height: 34px; font-size: 17px; border-radius: 10px; }
+.score-badge.none { padding: 0 12px; font-size: 14px !important; font-weight: 500; color: var(--muted); background: var(--fill); }
+.day-hero { position: relative; display: block; width: calc(100% - 2 * var(--side)); aspect-ratio: 4 / 3; margin: 12px var(--side) 0; padding: 0; border: 0; border-radius: 18px; overflow: hidden; background: var(--fill); cursor: pointer; }
+.day-hero img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.day-hero img:not([src]) { visibility: hidden; }
+.day-hero span { position: absolute; bottom: 10px; inset-inline-end: 10px; min-width: 28px; padding: 3px 9px; font-size: 14px; font-weight: 600; color: #fff; background: rgb(0 0 0 / .55); border-radius: 14px; }
+#day-hero .journal-video { margin: 12px var(--side) 0; }
+.day-text { display: block; width: 100%; margin: 0; padding: 18px var(--side) 0; font: inherit; font-size: 19px; line-height: 1.75; color: var(--text); background: none; border: none; outline: none; resize: none; overflow: hidden; }
+.day-tonight { margin: 18px var(--side) 0; color: var(--muted); }
+.day-tonight:not([hidden]) + .day-text { padding-top: 6px; }
+.journal-hour { margin-inline-end: 12px; padding: 6px 8px; font: inherit; font-size: 15px; color: var(--accent); background: none; border: none; }
+#day-story-button:not(:empty) { margin: 8px var(--side) 0; }
+.day-notice { margin: 14px var(--side) 0; padding-inline-start: 12px; border-inline-start: 3px solid var(--accent); font-weight: 500; }
+.day-ask { margin-top: 30px; }
+.day-ask p { margin: 0 var(--side) 10px; font-size: 17px; font-weight: 600; line-height: 1.45; }
+.day-ask p.day-more { margin-bottom: 6px; font-size: 14px; font-weight: 400; color: var(--muted); }
+.day-details { margin: 0 var(--side); }
+.day-details > div { display: grid; grid-template-columns: 5.5em 1fr; gap: 10px; padding: 8px 0; line-height: 1.5; }
+.day-details dt { color: var(--muted); }
+.day-details dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+.day-details .draft-route { margin: 4px 0 10px; }
+.day-words { margin: 0 var(--side); padding: 0; list-style: none; }
+.day-words li { position: relative; padding: 6px 0; padding-inline-end: 40px; line-height: 1.5; white-space: pre-line; }
+.day-words small { display: block; font-size: 13px; color: var(--muted); }
+.day-words button { position: absolute; top: 0; inset-inline-end: -10px; display: grid; place-items: center; width: 40px; height: 40px; color: var(--faint); background: none; border: none; }
+.day-words button svg { width: 16px; height: 16px; }
+#day-story-actions { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 0 var(--side); }
+.day-viewer { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: #000; }
+.day-viewer > div { display: flex; height: 100%; overflow-x: auto; scroll-snap-type: x mandatory; }
+.day-viewer figure { flex: 0 0 100%; display: grid; place-items: center; height: 100%; margin: 0; scroll-snap-align: center; }
+.day-viewer img, .day-viewer video { max-width: 100%; max-height: 100dvh; object-fit: contain; }
+.day-viewer > button { position: fixed; top: calc(10px + env(safe-area-inset-top)); inset-inline-end: 10px; display: grid; place-items: center; width: 44px; height: 44px; color: #fff; background: rgb(0 0 0 / .5); border: none; border-radius: 50%; }
 .draft-route { margin: 0; }
 .draft-route svg { display: block; width: 100%; height: auto; max-height: 260px; border-radius: 10px; background: var(--bg); }
 .draft-route path { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
@@ -44,11 +75,6 @@
 .draft-route text { fill: var(--bg); stroke: none; font-size: 11px; font-weight: 700; text-anchor: middle; }
 .draft-route ol { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 14px; color: var(--muted); }
 .draft-route b { color: var(--text); }
-.draft-photo { padding: 0; aspect-ratio: 1; border: 0; border-radius: 10px; overflow: hidden; background: var(--bg); cursor: pointer; }
-.draft-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.draft-photo.big { grid-column: 1 / -1; aspect-ratio: auto; }
-.draft-photo.big img { height: auto; max-height: 75vh; object-fit: contain; }
-
 .quote-card {
   display: flex; flex-direction: column; gap: 4px; margin: 8px var(--side) 4px; padding: 12px 16px;
   border-inline-start: 3px solid var(--accent); color: var(--text); text-decoration: none;
@@ -57,7 +83,7 @@
 .quote-card q { font-size: 17px; line-height: 1.5; quotes: '״' '״'; }
 .quote-card cite { font-size: 14px; font-style: normal; color: var(--muted); }
 
-/* The box for what's missing */
+/* The box for the answer, and for anything else */
 .day-add { display: flex; align-items: flex-end; gap: 8px; margin: 0 var(--side) 8px; padding: 6px 6px 6px 6px; padding-inline-start: 14px; background: var(--fill); border-radius: 22px; }
 .day-add textarea { flex: 1; min-width: 0; padding: 7px 0; font: inherit; line-height: 1.5; color: var(--text); background: none; border: none; outline: none; resize: none; overflow: hidden; }
 .day-add button:disabled { opacity: .45; }

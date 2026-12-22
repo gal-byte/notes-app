@@ -16,22 +16,22 @@ Plain HTML, CSS and JavaScript. Notes are kept on each device and synced through
 pint's numbers, quick add, and that every file in `index.html` is in the offline copy. Made-up notes, no network.
 CSS: `style.css` (shared), then `journal.css`, then `food.css`; the order in `index.html` matters.
 
-## The journal writes itself (2026-12-22, `journaltext.js`, `journaldraft.js`)
-- Each day's text is already there: sleep, where and with whom, runs, steps, meals, movies and episodes, PC time, in first
-  person, from what the home server knows (notify `docs/journal.md`). People, places and up to 4 photos are filled in too.
-  Your part is **one box** ("מה חסר?") and the score. Everything else is under **עוד** (date, photos, video, people,
-  places, quote, recordings, workouts, food, the day's route).
-- **הוספה**: the line goes into the text as typed and is saved; then Claude Haiku (on the server, only on this tap) returns
-  it as a sentence and a position, and the app puts it there. No answer, or an odd one = it stays at the end as typed.
-  **ביטול** takes out only that sentence and puts your line back in the box. The typed line is kept in the entry's `typed`.
-- **What goes to Anthropic:** that day's text and the typed line, only when you tap הוספה. No photos, positions or other days.
-- **Nothing you wrote is reordered, changed or removed**, by code and not by asking the model. The entry's `auto` keeps the
-  automatic sentences as they were put in; later data (steps, photos) replaces only such an exact sentence. One you edited or
-  deleted stays your way. New data is shown when the day is opened and saved with the next thing you do there.
-- Changed on two devices: the newer text, plus every sentence that is new in the other one (here and in notify `store.py`).
-- Entries from before (no `auto`) stay as they are, with their old fields; what the server knows shows above the box.
-- A day with no entry yet is made fresh from the server each time; it becomes an entry when you add something or a score.
-- The text of the last days is kept on the device for offline; photos load from the server.
+## The journal's day page (2026-12-22, `journal.js`, `journaltext.js`, `journaldraft.js`)
+- Top to bottom: the date and a score badge (tap: 1-10), the best photo (the others open from it), a short **story**, at most
+  one unusual thing, the **question of the day** with one box. Folded under **פרטי היום**: the plain facts, your own words as
+  typed, and **עוד** (date, photos, video, people, places, quote, recordings, workouts, food, movies, share, delete).
+- The box takes the answer or anything else. The line is saved as typed (`typed`) and never changed; the home server then writes
+  the story again with it (notify `docs/journal.md`). **ביטול** takes the line out and brings the story before back.
+- The story comes from the server and isn't in the entry. No connection: a line it doesn't have yet shows under it as typed, and
+  goes in later by itself. Written in the evening (23:00; the hour is in settings),
+  after you add something, and once more after midnight if something came late. Opened earlier, today shows what is known "עד עכשיו".
+- **Changed by hand** (just type in the story) = yours (`mine`, `edited`): from then on new lines are only added to it. Under עוד:
+  write it again, the version before, or back to the automatic one (what you wrote by hand becomes one of your lines).
+- Days before 2026-12-22 keep their own text. One that has old automatic sentences in it offers a story by button (`rewrite`), and back.
+- **What goes to Anthropic** (automatically, from the server): that day's words, places, people, workouts, food names, what you
+  watched and mostly did on the PC. Never photos, positions, or numbers like steps and calories.
+- Two devices: typed lines from both are kept; your own text is the newer one plus every sentence that is new in the other.
+- A day becomes an entry when you add something, a score or a photo. The last days are kept on the device for offline.
 
 ## Recipe table (2026-11-24)
 A recipe with a `table` field shows a "Cooking for Engineers" style table on top (`recipetable.js`):

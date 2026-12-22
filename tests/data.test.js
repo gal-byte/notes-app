@@ -9,10 +9,8 @@ const { loadApp, plain, ROOT } = require('./load.js');
 // ---------- The journal day's text: nothing you wrote is lost, moved or changed ----------
 
 const { context: j } = loadApp(['journaltext.js']);
-const AUTO = [['where', 'הייתי בחיפה עם דנה.'], ['steps', 'עשיתי 5,000 צעדים.'], ['pc', 'הייתי שעה מול המחשב.']];
 const DAYS = ['', 'יום טוב', 'יום טוב.\nבערב סרט', ' יום. טוב!  ומשהו\n\nעוד\n', 'רצתי 3.5 ק״מ. היה כיף? כן…'];
 const TYPED = ['דיברתי עם אחותי בערב.', 'דיברתי עם אחותי. היה כיף.', 'עלה $& או $1.'];
-const refresh = (text, auto, latest) => plain(j.refreshAuto(text, auto, latest));
 
 test('a new sentence only adds: every place, and undo gives back exactly what was there', () => {
   for (const text of DAYS) {
@@ -31,85 +29,88 @@ test('a new sentence only adds: every place, and undo gives back exactly what wa
   }
 });
 
-test('the day fills itself, and later data changes only the automatic sentence', () => {
-  const day = refresh('', {}, AUTO);
-  assert.equal(day.text, 'הייתי בחיפה עם דנה. עשיתי 5,000 צעדים. הייתי שעה מול המחשב.');
-  const mine = j.insertSentence(day.text, 1, 'דיברתי עם אחותי.');
-  const later = refresh(mine, day.auto, [AUTO[0], ['steps', 'עשיתי 7,000 צעדים.'], ['meals', 'אכלתי סלט.'], AUTO[2]]);
-  assert.equal(later.text, 'הייתי בחיפה עם דנה. דיברתי עם אחותי. עשיתי 7,000 צעדים. אכלתי סלט. הייתי שעה מול המחשב.');
-  assert.deepEqual(refresh(later.text, later.auto, []), later);   // the server didn't answer: nothing changes
+test('what you typed is all there, with the story or without it', () => {
+  const typed = [{ id: '1', raw: 'הלכתי לים', text: 'הלכתי לים' }, { id: '2', raw: 'היה קר', text: 'היה קר', q: 'איך היה?' }];
+  const day = { id: 'a', date: '2026-12-23', typed };
+  assert.equal(j.dayText(day, undefined), 'הלכתי לים\nהיה קר');                                     // no answer from the server
+  assert.equal(j.dayText(day, { text: 'סיפור.', lines: ['1'] }), 'סיפור.\nהיה קר');               // a line it doesn't have yet
+  assert.equal(j.dayText(day, { text: 'סיפור.', lines: ['1', '2'] }), 'סיפור.');
+  assert.equal(j.storyWaits(day, { text: 'סיפור.', lines: ['1'] }), true);
+  assert.equal(j.storyWaits(day, { text: 'סיפור.', lines: ['1', '2'] }), false);
+  assert.deepEqual(plain(j.ownLines(day)), [{ id: '1', text: 'הלכתי לים' }, { id: '2', text: 'היה קר', question: 'איך היה?' }]);
 });
 
-test('an automatic sentence you changed or deleted stays the way you left it', () => {
-  const auto = Object.fromEntries(AUTO);
-  const latest = [AUTO[0], ['steps', 'עשיתי 7,000 צעדים.'], AUTO[2]];
-  for (const text of ['הייתי בחיפה עם דנה. עשיתי 5,000 צעדים וזה היה קשה. הייתי שעה מול המחשב.', 'הייתי בחיפה עם דנה.', '']) {
-    assert.equal(refresh(text, auto, latest).text, text);
-  }
-  const inside = 'גם עשיתי 5,000 צעדים.';   // the same words inside your own sentence
-  assert.equal(refresh(inside, auto, latest).text, inside);
-  assert.equal(j.takeOut(inside, 'עשיתי 5,000 צעדים.'), inside);
+test('a text you changed by hand, and days from before, are shown as they are', () => {
+  const story = { text: 'סיפור.', lines: [] };
+  const mine = { id: 'a', date: '2026-12-23', mine: true, edited: 'שלי.', typed: [{ id: '1', raw: 'הלכתי לים', text: 'הלכתי לים.' }] };
+  assert.equal(j.dayText(mine, story), 'שלי.\nהלכתי לים');                                         // not in it yet: under it
+  assert.equal(j.dayText({ ...mine, typed: [{ ...mine.typed[0], placed: 'edited' }] }, story), 'שלי.');   // you took it out of the text
+  assert.equal(plain(j.ownLines(mine))[0].text, 'הלכתי לים');
+  const old = { id: 'a', date: '2026-12-01', happened: 'ישן. מאוד' };
+  assert.equal(j.dayText(old, story), 'ישן. מאוד');
+  assert.equal(j.dayText({ ...old, rewrite: true }, story), 'סיפור.');                              // you asked for one
+  assert.deepEqual(plain(j.ownLines({ ...old, rewrite: true })), [{ text: 'ישן. מאוד' }]);          // your text is still there
 });
 
-test('text written with no data yet stays, after the automatic sentences', () => {
-  assert.equal(refresh('יום טוב', {}, AUTO.slice(0, 1)).text, 'הייתי בחיפה עם דנה. יום טוב');
+test('automatic sentences from the first version are not taken for your words', () => {
+  const day = { id: 'a', date: '2026-12-22', happened: 'הייתי בחיפה. רצתי. היה כיף.', auto: { where: 'הייתי בחיפה.' },
+    typed: [{ id: '1', raw: 'רצתי', text: 'רצתי.' }] };
+  assert.deepEqual(plain(j.ownLines(day)).map(line => line.text), ['היה כיף.', 'רצתי']);
 });
 
-test('two devices: what each one wrote is kept, old automatic numbers are not added twice', () => {
-  const base = 'עשיתי 5,000 צעדים.';
-  const merged = j.mergeDayText(base, 'עשיתי 7,000 צעדים. מהטאבלט.', 'עשיתי 6,000 צעדים. מהטלפון.',
-    [{ steps: 'עשיתי 6,000 צעדים.' }, { steps: base }, { steps: 'עשיתי 7,000 צעדים.' }]);
-  assert.equal(merged, 'עשיתי 7,000 צעדים. מהטאבלט.\nמהטלפון.');
-});
-
-test('entries from before stay as they are', () => {
-  assert.equal(j.isAutoDay({ id: 'a', date: '2026-12-01', happened: 'ישן' }), false);
-  assert.equal(j.isAutoDay({ id: 'a', date: '2026-12-01', score: 7 }), false);
-  assert.equal(j.isAutoDay({ id: 'a', date: '2026-12-23', auto: {}, happened: 'חדש' }), true);
-  assert.equal(j.isAutoDay({ date: '2026-12-23' }), true);
+test('a line added to the story is still seen after going back to your own text or an older date', () => {
+  const typed = [{ id: '1', raw: 'היה קר', text: 'היה קר' }];
+  assert.equal(j.dayText({ date: '2026-12-01', happened: 'ישן.', rewrite: false, typed }), 'ישן.\nהיה קר');
+  assert.equal(j.dayText({ date: '2026-12-01', typed }), 'היה קר');
 });
 
 // ---------- The same day open on two devices ----------
 
-const { context: k } = loadApp(['journaltext.js'], { autoGrow: () => {}, Event: class {} });
-const screen = () => { const box = { value: '' }; return { box, querySelector: () => box, dispatchEvent: () => {} }; };
+const { context: k } = loadApp(['journaltext.js'], { Event: class {} });
+const screen = { dispatchEvent: () => {} };
 
-test('a screen where nothing was written takes the other device\'s text as it is', () => {
-  const saved = { happened: 'היה כיף.\nדברתי עם אחותי', typed: [{ id: '1', text: 'דברתי עם אחותי' }] };
-  const stored = { happened: 'דיברתי עם אחותי. היה ממש כיף.', typed: [{ id: '1', text: 'דיברתי עם אחותי.' }] };
-  for (const refreshedText of [undefined, 'עשיתי 5 צעדים. היה כיף.\nדברתי עם אחותי']) {
-    const editor = { saved: { ...saved }, draft: { ...saved, score: 7 }, refreshedText };
-    if (refreshedText) editor.draft.happened = refreshedText;
-    k.joinStoredDay(editor, stored, screen());
-    assert.equal(editor.draft.happened, stored.happened);
+test('a screen where nothing was written takes the other device\'s text as it is; two texts are both kept', () => {
+  for (const key of ['happened', 'edited']) {
+    const saved = { [key]: 'היה כיף.', typed: [{ id: '1' }] };
+    const stored = { [key]: 'היה ממש כיף.', typed: [{ id: '1' }, { id: '2' }] };
+    const quiet = { saved: { ...saved }, draft: { ...saved, score: 7 } };
+    k.joinStoredDay(quiet, stored, screen);
+    assert.equal(quiet.draft[key], 'היה ממש כיף.');
+    const wrote = { saved: { ...saved }, draft: { ...saved, [key]: 'היה כיף.\nמכאן.', typed: [{ id: '1' }, { id: '3' }] } };
+    k.joinStoredDay(wrote, stored, screen);
+    assert.equal(wrote.draft[key], 'היה כיף.\nמכאן.\nהיה ממש כיף.');
+    assert.deepEqual(plain(wrote.draft.typed).map(line => line.id), ['1', '2', '3']);
+    const removed = { saved: { ...saved }, draft: { ...saved, typed: [] } };
+    k.joinStoredDay(removed, stored, screen);
+    assert.deepEqual(plain(removed.draft.typed).map(line => line.id), ['2']);                              // only the one you took out
   }
-  const editor = { saved: { ...saved }, draft: { ...saved, happened: `${saved.happened}\nמכאן.` } };
-  k.joinStoredDay(editor, stored, screen());
-  for (const line of ['מכאן.', 'היה ממש כיף.', 'היה כיף.']) assert.ok(editor.draft.happened.includes(line));   // both wrote: nothing is lost
+});
+
+test('a day changed by hand on the other device is shown that way here too', () => {
+  const editor = { saved: { date: '2026-12-23' }, draft: { date: '2026-12-23', score: 7 } };
+  k.joinStoredDay(editor, { date: '2026-12-23', mine: true, edited: 'שלי.' }, screen);
+  assert.equal(k.dayText(editor.draft, { text: 'סיפור.' }), 'שלי.');
+  const back = { saved: { mine: true, edited: 'שלי.' }, draft: { mine: false, edited: 'שלי.' } };       // changed here: stays
+  k.joinStoredDay(back, { mine: true, edited: 'שלי.' }, screen);
+  assert.equal(back.draft.mine, false);
 });
 
 test('a new screen joins the entry that is already there: its photos, words and score stay', () => {
-  const there = { id: 'a', date: '2026-12-23', photos: ['p1', 'p2'], people: ['דנה'], score: 8, happened: 'הייתי בים. נחמד.', auto: { where: 'הייתי בים.' } };
-  const editor = { id: null, draft: { date: '2026-12-23', photos: ['p3'], happened: 'הייתי בים. עשיתי 5 צעדים.\nמכאן.',
-    auto: { where: 'הייתי בים.', steps: 'עשיתי 5 צעדים.' }, typed: [{ id: 'x', text: 'מכאן.' }] } };
-  k.joinExistingDay(editor, there, screen());
+  const there = { id: 'a', date: '2026-12-23', photos: ['p1', 'p2'], people: ['דנה'], score: 8, mine: true, edited: 'נחמד.', typed: [{ id: 'y' }] };
+  const editor = { id: null, draft: { date: '2026-12-23', photos: ['p3'], typed: [{ id: 'x' }] } };
+  k.joinExistingDay(editor, there, screen);
   assert.equal(editor.id, 'a');
-  assert.deepEqual(plain(editor.draft), { ...there, photos: ['p1', 'p2', 'p3'], happened: 'הייתי בים. נחמד.\nמכאן.', typed: [{ id: 'x', text: 'מכאן.' }] });
-});
-
-test('an old entry that is joined gets no automatic sentences', () => {
-  const editor = { id: null, draft: { date: '2026-12-01', photos: [], score: 6, happened: 'עשיתי 5 צעדים.', auto: { steps: 'עשיתי 5 צעדים.' } } };
-  k.joinExistingDay(editor, { id: 'a', date: '2026-12-01', happened: 'ישן', photos: ['p'] }, screen());
-  assert.deepEqual(plain(editor.draft), { date: '2026-12-01', photos: ['p'], score: 6, happened: 'ישן', id: 'a' });
+  assert.deepEqual(plain(editor.draft), { ...there, photos: ['p1', 'p2', 'p3'], typed: [{ id: 'y' }, { id: 'x' }] });
 });
 
 test('people and places: your own first, else what the server knows', () => {
-  const { context: d, localStorage } = loadApp(['journaldraft.js']);
+  const { context: d, localStorage } = loadApp(['journaltext.js', 'journaldraft.js']);
   localStorage.setItem('journal-drafts', JSON.stringify({ since: '2026-01-01', days: { '2026-01-02': { places: ['חיפה'] } } }));
   const names = entry => plain(d.namesOf({ date: '2026-01-02', ...entry }, 'places'));
+  const now = entry => plain(d.namesOf({ date: '2026-12-23', ...entry }, 'places', { places: ['חיפה'] }));
   assert.deepEqual(names({}), ['חיפה']);
-  assert.deepEqual(names({ places: ['הים'], auto: {} }), ['הים']);
-  assert.deepEqual(names({ places: [], auto: {} }), []);   // you removed it
+  assert.deepEqual(now({ places: ['הים'] }), ['הים']);
+  assert.deepEqual(now({ places: [] }), []);   // you removed it
   assert.deepEqual(names({ places: [] }), ['חיפה']);        // an older entry with nothing in it
 });
 

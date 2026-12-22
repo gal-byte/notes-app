@@ -173,6 +173,7 @@ function editorHtml() {
 // ============================================================
 
 function shareText(group, item) {
+  if (group === 'journal') item = { ...item, happened: dayText(item, keptDrafts().days[item.date]?.story) };   // the day as you read it
   const lines = [];
   if (item.title) lines.push(item.title);
   for (const field of fieldsFor(group)) {
