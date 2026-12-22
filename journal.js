@@ -18,7 +18,7 @@
 // ============================================================
 
 // Shown at the bottom of settings, to tell which version a phone runs
-const APP_VERSION = '15.12 · 1';
+const APP_VERSION = '22.12 · 1';
 
 const JOURNAL_WORDS = {
   today: 'היום',
@@ -34,6 +34,7 @@ const JOURNAL_WORDS = {
   places: 'מקומות',
   addPeople: 'מי היה?',
   addPlaces: 'איפה היית?',
+  addPlace: 'מקום',
   addPhoto: 'תמונה',
   removePhoto: 'הסרת התמונה',
   tooManyPhotos: 'אפשר עד 10 תמונות ליום, נשמרו הראשונות',
@@ -361,9 +362,10 @@ function journalGraphHtml(entries) {
 // People and places: tap one to see every day with them
 function journalPeopleHtml(entries) {
   const counts = { people: new Map(), places: new Map() };
+  const valuesOf = (entry, key) => (key === 'places' ? placesOf(entry) : entry[key] || []);   // journaldraft.js
   for (const entry of entries) {
     for (const key of ['people', 'places']) {
-      for (const value of entry[key] || []) counts[key].set(value, (counts[key].get(value) || 0) + 1);
+      for (const value of valuesOf(entry, key)) counts[key].set(value, (counts[key].get(value) || 0) + 1);
     }
   }
   if (!counts.people.size && !counts.places.size) return `<p class="day-empty">${JOURNAL_LOOK.noPeople}</p>`;
@@ -380,7 +382,7 @@ function journalPeopleHtml(entries) {
 
   const days = journalTag
     ? sectionLabel(escapeHtml(journalTag.value)) +
-      journalRows(entries.filter(entry => (entry[journalTag.key] || []).includes(journalTag.value)))
+      journalRows(entries.filter(entry => valuesOf(entry, journalTag.key).includes(journalTag.value)))
     : '';
   return section('people') + section('places') + days;
 }
@@ -474,7 +476,8 @@ function journalEditorHtml(draft) {
       </div>
       <div class="journal-photos tier-frame ${draft.score ? `tier-${scoreTier(draft.score)}` : ''}" id="journal-photos">${journalPhotosHtml(draft)}</div>
       ${chipsFieldHtml('people', JOURNAL_WORDS.people, JOURNAL_WORDS.addPeople, draft.people || [])}
-      ${chipsFieldHtml('places', JOURNAL_WORDS.places, JOURNAL_WORDS.addPlaces, draft.places || [])}
+      ${(draft.places || []).length ? '' : `<button type="button" class="quiet-line text-button" id="add-place">${icon('plus', 'inline')} ${JOURNAL_WORDS.addPlace}</button>`}
+      ${chipsFieldHtml('places', JOURNAL_WORDS.places, JOURNAL_WORDS.addPlaces, draft.places || [], !(draft.places || []).length)}
       ${voiceFieldHtml(draft.voices)}
       <div class="editor-actions">
         <button type="button" class="text-button" id="share-button">${icon('share', 'inline')} ${TEXT.share}</button>
@@ -530,9 +533,9 @@ function journalPhotosHtml(draft, making = null) {
   return photos + addPhoto + video;
 }
 
-function chipsFieldHtml(key, label, hint, values) {
+function chipsFieldHtml(key, label, hint, values, hidden = false) {
   return `
-    <div class="chips-field" data-chips="${key}">
+    <div class="chips-field" data-chips="${key}"${hidden ? ' hidden' : ''}>
       <span class="label">${label}</span>
       <div class="chips-box">
         <span class="chips-selected">${values.map(v => chipHtml(v, true)).join('')}</span>
@@ -616,11 +619,13 @@ function setupJournalEditor(form, editor, saveSoon) {
     else if (!draft.question) draft.question = questionLabel.textContent;
   });
   setupDraftPhotos(draftBox);
+  const refreshCombine = setupCombine(form, editor, () => drawnDraft);
   async function showDraft(iso) {
     const day = iso || toISODate(new Date());
     const draw = () => {
       drawnDraft = keptDrafts().days[day] || null;
       draftBox.innerHTML = draftHtml(drawnDraft);
+      refreshCombine();
       if (!draft.question && !(draft.answer || '').trim()) questionLabel.textContent = dayQuestion(day);
       showWorkouts(day);
     };
@@ -773,6 +778,14 @@ function setupJournalEditor(form, editor, saveSoon) {
     draft.photos = (draft.photos || []).filter((_, i) => i !== Number(remove.dataset.removeJournalPhoto));
     redrawPhotos();
     saveSoon();
+  });
+
+  // The phone keeps track of places by itself, so their box only opens when you ask for it
+  form.querySelector('#add-place')?.addEventListener('click', event => {
+    event.currentTarget.remove();
+    const field = form.querySelector('[data-chips="places"]');
+    field.hidden = false;
+    field.querySelector('.chips-input').focus();
   });
 
   // People and places: chips

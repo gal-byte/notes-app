@@ -11,9 +11,15 @@ let flushEditor = null;   // app.js calls this before leaving, to save the last 
 async function itemScreen(id) {
   const item = await getItem(id);
   if (!item) return null;
-  editor = { id: item.id, group: item.group, draft: { ...item } };
+  editor = { id: item.id, group: item.group, draft: { ...item }, saved: { ...item } };
   await loadCreamiPage(item);   // a Creami flavor shows its base's ingredients too (creami.js)
   return editorHtml();
+}
+
+// Only what was changed on this screen since it was opened or saved. The rest may be newer in the
+// database by now (written on another device while the screen was open) and must stay.
+function changedFields(draft, saved = {}) {
+  return Object.fromEntries(Object.entries(draft).filter(([key, value]) => value !== saved[key]));
 }
 
 // startDate (optional) comes from the calendar, like "2026-11-20"
@@ -348,7 +354,9 @@ function setupItemScreen() {
       // Change the address quietly (unless this save happened while leaving)
       if (location.hash.startsWith('#/new/')) quietAddress(`#/item/${created.id}`);
     } else {
-      await updateItem(editor.id, { ...draft, group: editor.group });
+      const changes = editor.group === 'journal' ? changedFields(draft, editor.saved) : draft;
+      editor.saved = { ...editor.saved, ...changes };   // before the wait: what's typed meanwhile is saved next time
+      await updateItem(editor.id, { ...changes, group: editor.group });
     }
 
     // A gift item with a birthday keeps a yearly reminder (gifts.js)

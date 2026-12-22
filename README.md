@@ -11,6 +11,11 @@ Plain HTML, CSS and JavaScript. Notes are kept on each device and synced through
   "תזכיר בעוד שעה". Turn them on once per device in הגדרות וגיבוי. ntfy is only the fallback.
 - Testing: set `localStorage.testServer` to a test sync server so tests don't touch real notes.
 
+## Tests (2026-12-22, `tests/`)
+`node --test tests/*.test.js` (Node only, nothing to install): merging and syncing notes, the journal's added text, a Creami
+pint's numbers, quick add, and that every file in `index.html` is in the offline copy. Made-up notes, no network.
+CSS: `style.css` (shared), then `journal.css`, then `food.css`; the order in `index.html` matters.
+
 ## The journal writes itself (2026-12-15, `journaldraft.js`)
 - Each journal day shows **נכתב לבד** on top: a short text (where, with whom, run, steps, PC time) and up to 4 photos,
   made by the home server from what was recorded anyway (notify `journal_draft.py`; today's from 21:00). Tap a photo
@@ -18,7 +23,12 @@ Plain HTML, CSS and JavaScript. Notes are kept on each device and synced through
 - Under the text: what was unusual that day (✨). The day's question is about the day itself when the draft has one.
 - "המסלול של היום": a small line of where the day went, with numbered stops and their names. No map underneath, and
   the server sends only the line's shape, not the positions.
-- The draft is never saved in the entry, so it can change later (late steps or photos) without touching what you wrote.
+- The draft isn't saved in the entry by itself, so it can change later (late steps or photos) without touching what you wrote.
+- **לצרף למה שכתבתי** (2026-12-22) adds the draft's text, in first person ("הייתי… רצתי…"), to "מה היה היום" after your
+  own words; the card then stops repeating it. The added text is kept in the entry's `autoText`: if the day's draft changes
+  later the button becomes **לעדכן את מה שצורף** and replaces only that exact text. Text you edited by hand is never replaced.
+- Places come from the phone's tracking, so the entry doesn't ask "איפה היית?" any more: a small **+ מקום** opens the box
+  (entries that already have places show it). The tab אנשים ומקומות counts the tracked places on days without your own.
   The text of the last drafts is kept on the device for offline; photos load from the server.
 
 ## Recipe table (2026-11-24)
