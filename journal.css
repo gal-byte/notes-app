@@ -1,0 +1,136 @@
+/* The journal screens. Loaded after style.css (colors and shared parts are there); the order in index.html matters. */
+
+/* ============================================================
+   JOURNAL (journal.js)
+   The score's colors are card "rarities": common, uncommon, rare,
+   epic, legendary (10, an animated pearly rainbow).
+   ============================================================ */
+.tier-common    { --tier: linear-gradient(135deg, #C9DBEC, #8FA9C4); }
+.tier-uncommon  { --tier: linear-gradient(135deg, #8FE07A, #3E9E35); }
+.tier-rare      { --tier: linear-gradient(135deg, #FFC94D, #E8820F); }
+.tier-epic      { --tier: linear-gradient(135deg, #D774F5, #9B2FD0); }
+.tier-legendary { --tier: linear-gradient(120deg, #5fe0d0, #7cc7ff, #ff9ad5, #ffe27a, #8ff0c0, #5fe0d0); }
+.tier-legendary { background-size: 300% 300% !important; animation: pearly 6s linear infinite; }
+@keyframes pearly { to { background-position: 300% 0; } }
+@media (prefers-reduced-motion: reduce) { .tier-legendary { animation: none; } }
+
+.score-badge {
+  display: inline-grid; place-items: center; min-width: 28px; height: 28px; padding: 0 6px;
+  font-size: 14px; font-weight: 700; color: #1b1a18; border-radius: 8px; background: var(--tier);
+}
+.journal-thumb { width: 32px; height: 32px; border-radius: 8px; background: var(--fill); }
+.row-end:has(.journal-thumb) { display: flex; align-items: center; gap: 6px; }
+
+.journal-today {
+  display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 2px 12px;
+  margin: 8px var(--side) 4px; padding: 14px 16px; border-radius: 16px;
+  color: var(--accent-text); background: var(--accent); text-decoration: none;
+}
+.journal-today svg { grid-row: span 2; }
+.journal-today span { font-weight: 600; font-size: 17px; }
+.journal-today small { grid-column: 2; font-size: 14px; opacity: .85; }
+.journal-today.done { color: var(--accent); background: var(--accent-soft); }
+
+/* The automatic draft of the day (journaldraft.js) */
+.journal-draft { margin: 2px var(--side) 8px; padding: 12px; background: var(--fill); border-radius: 14px; }
+.journal-draft p { margin: 0; line-height: 1.5; }
+.draft-photos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.journal-draft * + .draft-photos, .journal-draft * + .draft-route { margin-top: 10px; }
+.journal-draft .draft-notice { margin-top: 6px; font-weight: 600; }
+.draft-route { margin: 0; }
+.draft-route svg { display: block; width: 100%; height: auto; max-height: 260px; border-radius: 10px; background: var(--bg); }
+.draft-route path { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.draft-route circle { fill: var(--text); stroke: none; }
+.draft-route text { fill: var(--bg); stroke: none; font-size: 11px; font-weight: 700; text-anchor: middle; }
+.draft-route ol { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 14px; color: var(--muted); }
+.draft-route b { color: var(--text); }
+.draft-photo { padding: 0; aspect-ratio: 1; border: 0; border-radius: 10px; overflow: hidden; background: var(--bg); cursor: pointer; }
+.draft-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.draft-photo.big { grid-column: 1 / -1; aspect-ratio: auto; }
+.draft-photo.big img { height: auto; max-height: 75vh; object-fit: contain; }
+
+.quote-card {
+  display: flex; flex-direction: column; gap: 4px; margin: 8px var(--side) 4px; padding: 12px 16px;
+  border-inline-start: 3px solid var(--accent); color: var(--text); text-decoration: none;
+}
+.quote-card .label { margin: 0; padding: 0; }
+.quote-card q { font-size: 17px; line-height: 1.5; quotes: '״' '״'; }
+.quote-card cite { font-size: 14px; font-style: normal; color: var(--muted); }
+
+.journal-title { margin: 4px var(--side) 0; font-size: 28px; font-weight: 700; }
+.journal-editor .text-block textarea { min-height: 2.5em; }
+.journal-quote textarea { font-size: 17px; }
+.journal-quote-by {
+  margin: 0 var(--side) 6px; padding: 2px 0; font: inherit; font-size: 14px; color: var(--muted);
+  background: none; border: none; outline: none;
+}
+.journal-quote-by::placeholder { color: var(--faint); }
+.journal-quote :placeholder-shown { direction: rtl; }
+
+.score-field { display: flex; flex-direction: column; padding-bottom: 6px; }
+.score-buttons { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; padding: 0 var(--side); }
+.score-buttons button {
+  height: 36px; padding: 0; font: inherit; font-size: 15px; font-weight: 600; color: var(--muted);
+  background: var(--fill); border: none; border-radius: 8px;
+  transition: transform .15s var(--ease);
+}
+.score-buttons button.on { color: #1b1a18; background: var(--tier); transform: scale(1.08); }
+
+.journal-photos { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px var(--side); }
+.journal-photo { position: relative; aspect-ratio: 1; border-radius: 14px; overflow: hidden; background: var(--fill); }
+.journal-photo img { width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .2s; }
+.journal-photo img.loaded { opacity: 1; }
+.journal-photo.add { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: var(--accent); cursor: pointer; }
+.journal-photo-remove {
+  position: absolute; top: 6px; inset-inline-end: 6px; display: grid; place-items: center;
+  width: 30px; height: 30px; border-radius: 50%; color: #fff; background: rgba(0, 0, 0, .5); border: none;
+}
+.journal-photo-remove svg { width: 16px; height: 16px; }
+.journal-photo.making { cursor: default; color: var(--muted); text-align: center; padding: 8px; }
+.journal-photo.making span { font-weight: 600; color: var(--accent); }
+.journal-video { position: relative; grid-column: 1 / -1; border-radius: 14px; overflow: hidden; background: #000; }
+.journal-video video { display: block; width: 100%; max-height: 70vh; background: #000; }
+.journal-video .journal-photo-remove { z-index: 1; }
+.journal-video[data-waiting] video { min-height: 160px; pointer-events: none; }
+.journal-video[data-waiting]::after {
+  content: attr(data-waiting); position: absolute; inset-inline: 12px; bottom: 12px; padding: 6px 10px;
+  border-radius: 8px; background: rgb(0 0 0 / 0.6); color: #fff; font-size: 0.9rem; text-align: center;
+}
+
+/* Card frames: the day's photos wear its score color (light to dark) */
+.journal-photos[class*="tier-"] .journal-photo:not(.add),
+.journal-photos[class*="tier-"] .journal-video { padding: 4px; background: var(--tier); }
+.journal-photos[class*="tier-"] .journal-photo:not(.add) img,
+.journal-photos[class*="tier-"] .journal-video video { border-radius: 10px; }
+.frame { display: inline-block; padding: 2px; border-radius: 10px; background: var(--tier); line-height: 0; }
+.frame .journal-thumb { width: 36px; height: 36px; object-fit: cover; }
+
+.journal-tabs { padding-top: 8px; }
+.filter-chips.wrap { flex-wrap: wrap; overflow: visible; }
+.chip small { font-size: 12px; opacity: .7; margin-inline-start: 2px; }
+
+/* The score graph */
+.journal-graph { padding: 0 var(--side) 8px; }
+.journal-graph svg { display: block; width: 100%; height: auto; overflow: visible; stroke: none; stroke-width: 0; fill: none; }
+.journal-graph text { stroke: none; font-weight: 400; }
+.graph-tip { margin: 0 0 6px; font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.g-grid { stroke: var(--line, var(--fill)); stroke-width: 1; }
+.g-axis { font-size: 11px; fill: var(--faint); }
+.g-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.g-cross { stroke: var(--faint); stroke-width: 1; stroke-dasharray: 3 3; }
+.g-hit { fill: transparent; stroke: none; }
+.g-dot { stroke: var(--bg); stroke-width: 2; }
+.g-dot.tier-common { fill: #8FA9C4; }
+.g-dot.tier-uncommon { fill: #3E9E35; }
+.g-dot.tier-rare { fill: #E8820F; }
+.g-dot.tier-epic { fill: #9B2FD0; }
+.g-dot.tier-legendary { fill: #ff9ad5; animation: none; }
+.g-dot.on { r: 6.5; }
+
+.chips-field { display: flex; flex-direction: column; margin-bottom: 4px; }
+.chips-box { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 2px var(--side) 6px; }
+.chips-selected { display: contents; }
+.chips-input { flex: 1; min-width: 8em; padding: 6px 0; font: inherit; color: var(--text); background: none; border: none; outline: none; }
+.chips-input::placeholder { color: var(--faint); }
+.chips-suggest { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 var(--side) 6px; }
+.chips-suggest:empty { display: none; }

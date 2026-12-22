@@ -25,6 +25,8 @@ const APP_FILES = [
   './',
   'index.html',
   'style.css',
+  'journal.css',
+  'food.css',
   'icons.js',
   'db.js',
   'quickadd.js',

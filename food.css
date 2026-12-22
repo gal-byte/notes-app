@@ -1,0 +1,162 @@
+/* Food: meals, shopping list, food hub, meal picker, Ninja Creami. Loaded after style.css (colors and shared parts are there); the order in index.html matters. */
+
+/* ---------- Food (food.js): today's meals, the shopping list ---------- */
+.meals-today { padding: 0 var(--side); }
+.meals-today strong { color: var(--text); font-weight: 600; }
+.calories.meal-numbers { max-width: none; color: var(--muted); }
+.photo-field.ask > .prop { animation: mealAsk 1.4s ease-in-out 3; }
+@keyframes mealAsk { 50% { background: var(--accent-soft); } }
+.shop-list { display: flex; flex-direction: column; padding: 0 var(--side); }
+.shop-item { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 6px 0; font-size: 17px; cursor: pointer; }
+.shop-item + .shop-item { border-top: 1px solid var(--line); }
+.shop-item input { width: 22px; height: 22px; flex-shrink: 0; accent-color: var(--accent); }
+.shop-item.done span { text-decoration: line-through; color: var(--faint); }
+.shop-edit { padding: 0; }
+.shop-edit summary { padding: 4px var(--side); }
+
+/* The food hub (#/food, food.js): today's total and "what I ate" above the rows */
+.food-ate { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin: 4px 0 14px; padding: 0 var(--side); }
+.food-ate .meals-today { padding: 0; }
+.food-ate .todo-heading, .food-ate .field-hint { margin: 0; }
+/* "שוב?" chips: one tap logs that meal again */
+.meal-chips { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; margin-bottom: 6px; }
+.meal-chips .chip { color: var(--text); max-width: 100%; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.meal-chips .chip:active { transform: scale(.96); }
+.meal-chips .chip:disabled { opacity: .5; }
+.meal-chips { align-items: center; }
+.meal-chips .photo-chip { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); }
+.food-ate .target-bars[data-target-edit] { cursor: pointer; }
+.food-ate .meals-wait { font-size: 13px; }
+/* Daily target (food.js targetBarsHtml): two thin bars under today's total */
+.target-bars { display: flex; flex-direction: column; gap: 6px; padding: 4px var(--side) 8px; width: 100%; box-sizing: border-box; }
+.food-ate .target-bars { padding: 2px 0 0; }
+.target-bar { display: flex; flex-direction: column; gap: 3px; font-size: 13px; color: var(--muted); }
+.target-track { display: block; height: 6px; border-radius: 3px; background: var(--fill); overflow: hidden; }
+.target-fill { display: block; height: 100%; border-radius: 3px; background: var(--accent); transition: width .3s var(--ease); }
+.target-bar.over .target-fill { background: var(--star); }
+.target-bar.over .target-text { color: var(--star); }
+.target-bar.reached .target-text { color: var(--accent); }
+.target-edit { padding: 10px 6px; margin: -10px -6px; font-size: 13px; }
+.target-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.target-form label { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--muted); }
+.target-form input { width: 5.5em; padding: 6px 8px; font: inherit; color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: 8px; }
+
+/* Meal picker (mealpicker.js): exact products in a meal note */
+.meal-picker { margin: 8px var(--side) 14px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--raised); }
+.meal-picker-title { margin: 0 0 8px; font-size: 15px; }
+.pick-items { list-style: none; margin: 0; padding: 0; }
+.pick-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.pick-item .pick-name { grid-row: 1; grid-column: 1 / 3; min-width: 0; font-size: 15px; overflow-wrap: anywhere; }
+.pick-item .icon-button { grid-row: 1; grid-column: 3; width: 32px; height: 32px; margin: 0; }
+.pick-item .pick-amount { grid-row: 2; grid-column: 1; }
+.pick-item .pick-numbers { grid-row: 2; grid-column: 2; }
+.pick-item [data-pick-ok] { grid-row: 2; grid-column: 3; }
+.pick-item.guess .pick-name { color: var(--muted); }
+.pick-q { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-size: 12px; }
+.pick-amount { display: inline-flex; gap: 4px; align-items: center; }
+.pick-amount input { width: 4em; padding: 6px 8px; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; }
+.pick-amount select { min-width: 0; max-width: 9.5em; padding: 6px 4px; font: inherit; font-size: 14px; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; }
+.pick-numbers { font-size: 13px; color: var(--muted); white-space: nowrap; }
+.pick-total { padding: 8px 0 4px; font-weight: 600; font-size: 14px; }
+.pick-search { position: relative; margin-top: 8px; }
+.pick-search input { width: 100%; box-sizing: border-box; padding: 10px 12px; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; }
+.pick-results { list-style: none; margin: 4px 0 0; padding: 0; }
+.pick-results button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; padding: 10px 8px; text-align: start; font: inherit; color: var(--text); background: none; border: none; border-bottom: 1px solid var(--line); }
+.pick-results button:active { background: var(--fill); }
+.pick-results small { color: var(--muted); font-size: 12px; }
+.pick-mine { color: var(--accent) !important; font-weight: 600; }
+.pick-actions { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; }
+.pick-actions label { cursor: pointer; }
+.pick-new { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.pick-new label { display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--muted); flex: 1 1 8em; }
+.pick-new input { padding: 6px 8px; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; }
+.barcode-layer { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; background: rgba(0, 0, 0, .85); }
+.barcode-layer video { width: min(92vw, 480px); border-radius: 12px; }
+/* A meal from a recipe: the "+" at the end of a recipe row and its small form (food.js) */
+.add-meal {
+  display: inline-flex; align-items: center; justify-content: center; vertical-align: middle;
+  width: 34px; height: 34px; margin-inline-start: 6px; border-radius: 50%;
+  color: var(--text); background: var(--fill); cursor: pointer;
+}
+.add-meal svg { width: 18px; height: 18px; }
+.add-meal:active { transform: scale(.92); }
+/* The ✓ on an estimated meal (food.js mealCheckButtonHtml): quieter than the recipe "+" */
+.meal-check {
+  display: inline-flex; align-items: center; justify-content: center; vertical-align: middle;
+  width: 30px; height: 30px; margin-inline-start: 6px; border-radius: 50%;
+  color: var(--muted); border: 1px solid var(--line); cursor: pointer;
+}
+.meal-check svg { width: 16px; height: 16px; }
+.meal-check:active { transform: scale(.92); }
+.meals-check-hint { padding: 0 var(--side); }
+.add-meal-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 4px var(--side) 12px; }
+.add-meal-form label { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--muted); }
+.add-meal-form .add-meal-changes { flex: 1 1 100%; flex-direction: column; align-items: stretch; }
+.add-meal-form input { padding: 6px 8px; font: inherit; color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: 8px; }
+.add-meal-form input[type=number] { width: 5em; }
+.add-meal-buttons { display: flex; gap: 8px; }
+/* Ninja Creami (creami.js): flavor tiles, two to a row, about four on a screen */
+.creami-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 4px var(--side) 8px; }
+.creami-tile {
+  position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; gap: 4px;
+  min-height: max(150px, calc((100dvh - 190px) / 2)); padding: 14px; border-radius: 18px;
+  color: var(--text); background: var(--fill); text-decoration: none; text-align: start; font: inherit; border: 0; cursor: pointer;
+}
+.creami-tile:active { transform: scale(.98); }
+.creami-tile.t-pink { background: color-mix(in srgb, #ec4899 22%, var(--raised)); }
+.creami-tile.t-amber { background: color-mix(in srgb, #f59e0b 24%, var(--raised)); }
+.creami-tile.t-violet { background: color-mix(in srgb, #8b5cf6 22%, var(--raised)); }
+.creami-tile.t-teal { background: color-mix(in srgb, #14b8a6 22%, var(--raised)); }
+.creami-tile.t-orange { background: color-mix(in srgb, #f97316 22%, var(--raised)); }
+.creami-tile.t-sky { background: color-mix(in srgb, #0ea5e9 22%, var(--raised)); }
+.creami-tile.t-green { background: color-mix(in srgb, #22c55e 22%, var(--raised)); }
+.creami-tile.t-rose { background: color-mix(in srgb, #f43f5e 22%, var(--raised)); }
+.creami-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.creami-tile.with-photo::before { content: ''; position: absolute; inset: 0; z-index: 1; background: linear-gradient(transparent 35%, rgba(0, 0, 0, .65)); }
+.creami-tile.with-photo > span { position: relative; z-index: 2; color: #fff; }
+.creami-name { font-size: 20px; font-weight: 700; line-height: 1.2; }
+.creami-base, .creami-numbers { font-size: 13px; color: var(--muted); }
+.creami-ate { align-self: flex-start; margin-top: 6px; padding: 6px 14px; font-size: 14px; cursor: pointer; }
+.creami-tile.with-photo .creami-ate { color: var(--text); }
+.creami-add { align-items: center; justify-content: center; color: var(--muted); background: transparent; border: 2px dashed var(--line); }
+.creami-add svg { width: 30px; height: 30px; }
+.creami-bases { padding: 0 var(--side); }
+/* The sheet for a new flavor / base / "אכלתי": from the bottom, over the page */
+.creami-sheet { position: fixed; inset: 0; z-index: 40; display: flex; align-items: flex-end; background: rgba(0, 0, 0, .4); }
+.creami-sheet[hidden] { display: none; }
+.creami-form {
+  display: flex; flex-direction: column; gap: 10px; width: 100%; max-height: 85dvh; overflow-y: auto;
+  padding: 18px var(--side) calc(18px + env(safe-area-inset-bottom)); border-radius: 18px 18px 0 0; background: var(--bg);
+}
+.creami-form h3 { margin: 0; font-size: 18px; }
+.creami-form label.field-label { display: flex; flex-direction: column; gap: 6px; }
+.creami-form input[type=text], .creami-form textarea {
+  padding: 8px 10px; font: inherit; color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: 10px;
+}
+.creami-form .meal-chips { margin-bottom: 0; }
+.creami-form .chip, .creami-flavor .chip { cursor: pointer; }
+.creami-form .chip.selected, .creami-flavor .chip.selected { color: var(--bg); background: var(--text); }
+.creami-icon { position: absolute; top: 12px; inset-inline-start: 14px; font-size: 34px; line-height: 1; }
+.creami-tile.with-photo .creami-icon { display: none; }
+.creami-portions { align-items: center; font-size: 14px; color: var(--muted); }
+.creami-portions .chip { min-width: 44px; }
+/* A flavor's (or base's) page: name, the pint's numbers, base, one ingredient list, steps; the rest folded */
+.creami-numbers-edit { display: flex; align-items: center; gap: 14px; margin: 0 0 16px; padding: 0 var(--side); }
+.creami-number { display: flex; align-items: baseline; gap: 6px; font-size: 14px; color: var(--muted); }
+.creami-number input {
+  width: 4.2em; padding: 6px 8px; font: inherit; font-size: 20px; font-weight: 700; text-align: center;
+  color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: 10px;
+}
+.creami-number input::placeholder { color: var(--faint); font-weight: 600; }
+.creami-per-word { font-size: 14px; color: var(--faint); }
+.creami-flavor { display: flex; flex-direction: column; gap: 6px; padding: 0 var(--side) 6px; }
+.creami-base-pick summary { display: flex; align-items: baseline; gap: 10px; padding: 6px 0 10px; cursor: pointer; list-style: none; }
+.creami-base-pick summary::-webkit-details-marker { display: none; }
+.creami-base-name { font-size: 16px; font-weight: 600; color: var(--text); }
+.creami-change { margin-inline-start: auto; font-size: 14px; color: var(--accent); }
+.creami-base-pick[open] .creami-change { visibility: hidden; }
+.creami-base-pick .meal-chips { padding-bottom: 8px; }
+.creami-base-lines { margin: 0; padding: 0; list-style: none; line-height: 1.65; color: var(--muted); }
+.creami-extras textarea { padding: 0 0 8px; }
+.creami-more { margin-top: 18px; }
+.creami-more > summary { margin: 0 var(--side); padding: 14px 0; border-top: 1px solid var(--line); cursor: pointer; color: var(--muted); font-size: 15px; }
