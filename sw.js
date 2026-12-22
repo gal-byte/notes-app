@@ -37,6 +37,7 @@ const APP_FILES = [
   'gifts.js',
   'photos.js',
   'journal.js',
+  'journaltext.js',
   'journaldraft.js',
   'strava.js',
   'health.js',

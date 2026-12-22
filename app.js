@@ -278,8 +278,12 @@ async function homeScreen() {
 
   // Recipes and meals sit together under one "אוכל" row (food.js), where recipes used to be
   counts.food = (counts.recipes || 0) + (counts[mealsGroup()?.id] || 0);
+  // Not on home (2026-12-22): ציטוטים is a tab in the journal, סדרות a tab in סרטים (watchTabsHtml in media.js),
+  // and מתנות comes back by itself if something is ever added to it
+  counts.movies = (counts.movies || 0) + (counts.shows || 0);
+  const notOnHome = group => ['quotes', 'shows'].includes(group.id) || (group.id === 'gifts' && !counts.gifts);
   const homeGroups = GROUPS.flatMap(group => group.id === 'recipes' ? [FOOD_HUB]
-    : isFoodHubGroup(group.id) ? [] : [group]);
+    : isFoodHubGroup(group.id) || notOnHome(group) ? [] : [group]);
   // The אוכל row shows today's numbers (food.js), or the count when nothing is logged today
   const foodEnd = await foodHomeEnd(counts.food);
   const groupRows = homeGroups.map(group => `
@@ -501,7 +505,7 @@ async function buildScreen(page, id, extra) {
   }
   if (page === 'group' && groupExists(id)) {
     const group = findGroup(id);
-    return { title: group.name, html: await groupScreen(group), back: isFoodHubGroup(group.id) ? '#/food' : '#/home', addTo: group.id,
+    return { title: group.name, html: watchTabsHtml(group.id) + await groupScreen(group), back: isFoodHubGroup(group.id) ? '#/food' : '#/home', addTo: group.id,
              setup: group.id === 'journal' ? setupJournalScreen : undefined,
              actions: group.custom ? headerLink(`#/group-settings/${group.id}`, 'pencil', TEXT.editGroupButton) : '' };
   }

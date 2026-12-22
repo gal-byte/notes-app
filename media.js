@@ -187,6 +187,21 @@ async function refreshPosters() {
 }
 
 // Movies and shows look the same, only the lists differ
+// סרטים and סדרות: two groups, one place on home. The tabs switch between them.
+function watchTabsHtml(groupId) {
+  if (!['movies', 'shows'].includes(groupId)) return '';
+  return `<div class="filter-chips watch-tabs">${['movies', 'shows'].map(id =>
+    `<a class="chip${id === groupId ? ' selected' : ''}" href="#/group/${id}" data-watch-tab>${groupTitle(findGroup(id))}</a>`).join('')}</div>`;
+}
+
+// Switching tabs isn't a step for the back button
+document.addEventListener('click', event => {
+  const tab = event.target.closest('[data-watch-tab]');
+  if (!tab) return;
+  event.preventDefault();
+  if (!tab.classList.contains('selected')) replaceScreen(tab.getAttribute('href'));
+});
+
 function moviesList(items, lists = MOVIE_LISTS) {
   refreshPosters();
   return filterChips(lists, 'watchlist') +

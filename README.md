@@ -12,24 +12,26 @@ Plain HTML, CSS and JavaScript. Notes are kept on each device and synced through
 - Testing: set `localStorage.testServer` to a test sync server so tests don't touch real notes.
 
 ## Tests (2026-12-22, `tests/`)
-`node --test tests/*.test.js` (Node only, nothing to install): merging and syncing notes, the journal's added text, a Creami
+`node --test tests/*.test.js` (Node only, nothing to install): merging and syncing notes, the journal day's text (nothing you wrote is lost or moved), a Creami
 pint's numbers, quick add, and that every file in `index.html` is in the offline copy. Made-up notes, no network.
 CSS: `style.css` (shared), then `journal.css`, then `food.css`; the order in `index.html` matters.
 
-## The journal writes itself (2026-12-15, `journaldraft.js`)
-- Each journal day shows **נכתב לבד** on top: a short text (where, with whom, run, steps, PC time) and up to 4 photos,
-  made by the home server from what was recorded anyway (notify `journal_draft.py`; today's from 21:00). Tap a photo
-  to enlarge it. The journal's list also shows days with only a draft; tap one to add a line or a score.
-- Under the text: what was unusual that day (✨). The day's question is about the day itself when the draft has one.
-- "המסלול של היום": a small line of where the day went, with numbered stops and their names. No map underneath, and
-  the server sends only the line's shape, not the positions.
-- The draft isn't saved in the entry by itself, so it can change later (late steps or photos) without touching what you wrote.
-- **לצרף למה שכתבתי** (2026-12-22) adds the draft's text, in first person ("הייתי… רצתי…"), to "מה היה היום" after your
-  own words; the card then stops repeating it. The added text is kept in the entry's `autoText`: if the day's draft changes
-  later the button becomes **לעדכן את מה שצורף** and replaces only that exact text. Text you edited by hand is never replaced.
-- Places come from the phone's tracking, so the entry doesn't ask "איפה היית?" any more: a small **+ מקום** opens the box
-  (entries that already have places show it). The tab אנשים ומקומות counts the tracked places on days without your own.
-  The text of the last drafts is kept on the device for offline; photos load from the server.
+## The journal writes itself (2026-12-22, `journaltext.js`, `journaldraft.js`)
+- Each day's text is already there: sleep, where and with whom, runs, steps, meals, movies and episodes, PC time, in first
+  person, from what the home server knows (notify `docs/journal.md`). People, places and up to 4 photos are filled in too.
+  Your part is **one box** ("מה חסר?") and the score. Everything else is under **עוד** (date, photos, video, people,
+  places, quote, recordings, workouts, food, the day's route).
+- **הוספה**: the line goes into the text as typed and is saved; then Claude Haiku (on the server, only on this tap) returns
+  it as a sentence and a position, and the app puts it there. No answer, or an odd one = it stays at the end as typed.
+  **ביטול** takes out only that sentence and puts your line back in the box. The typed line is kept in the entry's `typed`.
+- **What goes to Anthropic:** that day's text and the typed line, only when you tap הוספה. No photos, positions or other days.
+- **Nothing you wrote is reordered, changed or removed**, by code and not by asking the model. The entry's `auto` keeps the
+  automatic sentences as they were put in; later data (steps, photos) replaces only such an exact sentence. One you edited or
+  deleted stays your way. New data is shown when the day is opened and saved with the next thing you do there.
+- Changed on two devices: the newer text, plus every sentence that is new in the other one (here and in notify `store.py`).
+- Entries from before (no `auto`) stay as they are, with their old fields; what the server knows shows above the box.
+- A day with no entry yet is made fresh from the server each time; it becomes an entry when you add something or a score.
+- The text of the last days is kept on the device for offline; photos load from the server.
 
 ## Recipe table (2026-11-24)
 A recipe with a `table` field shows a "Cooking for Engineers" style table on top (`recipetable.js`):
@@ -117,6 +119,10 @@ the screen width. The zoom is kept on the device (localStorage `recipeTableZoom`
   Since 2026-11-26 it is the note "🎯 יעד יומי" in לא ממוין ("קלוריות: 2300" / "חלבון: 120"), so it syncs to every
   device and Claude can set it (connector tool `set_food_target`); editing the note by hand works too.
   localStorage `foodTarget` keeps a copy so the bars draw at once (and an older device-only target counts until a note exists).
+
+## Home rows (2026-12-22)
+Not on home: סדרות (a tab at the top of סרטים; still its own group, the TV hub reads it), ציטוטים (a tab in the journal) and
+מתנות (comes back by itself if something is added to it). Quick add and the group lists still have all of them.
 
 ## Server screen (2026-11-25, `dashboard.js`, `#/server`)
 The shield at the top of home opens **שרת**: whether the home server's apps answer (and stopped containers,

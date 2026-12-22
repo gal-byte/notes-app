@@ -32,9 +32,8 @@
 .journal-today.done { color: var(--accent); background: var(--accent-soft); }
 
 /* The automatic draft of the day (journaldraft.js) */
-.journal-draft { margin: 2px var(--side) 8px; padding: 12px; background: var(--fill); border-radius: 14px; }
+.journal-draft { margin: 2px var(--side) 8px; }
 .journal-draft p { margin: 0; line-height: 1.5; }
-.journal-draft .draft-add { margin: 4px 0 0; padding-inline: 0; }
 .draft-photos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .journal-draft * + .draft-photos, .journal-draft * + .draft-route { margin-top: 10px; }
 .journal-draft .draft-notice { margin-top: 6px; font-weight: 600; }
@@ -57,6 +56,11 @@
 .quote-card .label { margin: 0; padding: 0; }
 .quote-card q { font-size: 17px; line-height: 1.5; quotes: '״' '״'; }
 .quote-card cite { font-size: 14px; font-style: normal; color: var(--muted); }
+
+/* The box for what's missing */
+.day-add { display: flex; align-items: flex-end; gap: 8px; margin: 0 var(--side) 8px; padding: 6px 6px 6px 6px; padding-inline-start: 14px; background: var(--fill); border-radius: 22px; }
+.day-add textarea { flex: 1; min-width: 0; padding: 7px 0; font: inherit; line-height: 1.5; color: var(--text); background: none; border: none; outline: none; resize: none; overflow: hidden; }
+.day-add button:disabled { opacity: .45; }
 
 .journal-title { margin: 4px var(--side) 0; font-size: 28px; font-weight: 700; }
 .journal-editor .text-block textarea { min-height: 2.5em; }

@@ -93,7 +93,7 @@ const NEW_ITEM_DEFAULTS = {
   songs: () => ({ status: 'idea' }),
   movies: () => ({ list: 'watchlist' }),
   shows: () => ({ list: 'watchlist' }),
-  journal: () => ({ date: toISODate(new Date()), photos: [], people: [], places: [] }),
+  journal: () => ({ date: toISODate(new Date()), photos: [] }),   // people and places: what the server knows, until you change them
 };
 
 function fieldsFor(groupId) {

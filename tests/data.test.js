@@ -1,4 +1,4 @@
-// What you typed stays yours, and numbers come out right (journaldraft.js, creami.js, quickadd.js, sw.js)
+// What you typed stays yours, and numbers come out right (journaltext.js, creami.js, quickadd.js, sw.js)
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -6,51 +6,111 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { loadApp, plain, ROOT } = require('./load.js');
 
-// ---------- The journal: your words + the automatic text ----------
+// ---------- The journal day's text: nothing you wrote is lost, moved or changed ----------
 
-const { context: j, localStorage } = loadApp(['journaldraft.js']);
-const AUTO = 'הייתי בחיפה עם דנה. עשיתי 5,000 צעדים.';
-const LATER = 'הייתי בחיפה עם דנה. עשיתי 7,000 צעדים.';
-const OWN = 'יום טוב.\nבערב סרט';
+const { context: j } = loadApp(['journaltext.js']);
+const AUTO = [['where', 'הייתי בחיפה עם דנה.'], ['steps', 'עשיתי 5,000 צעדים.'], ['pc', 'הייתי שעה מול המחשב.']];
+const DAYS = ['', 'יום טוב', 'יום טוב.\nבערב סרט', ' יום. טוב!  ומשהו\n\nעוד\n', 'רצתי 3.5 ק״מ. היה כיף? כן…'];
+const TYPED = ['דיברתי עם אחותי בערב.', 'דיברתי עם אחותי. היה כיף.', 'עלה $& או $1.'];
+const refresh = (text, auto, latest) => plain(j.refreshAuto(text, auto, latest));
 
-test('the text is added after what you wrote, and undo takes only it away', () => {
-  const both = j.combineText(OWN, '', AUTO);
-  assert.equal(both, `${OWN}\n\n${AUTO}`);
-  assert.equal(j.uncombineText(`${both} ועוד משהו`, AUTO, ''), `${OWN} ועוד משהו`);
-  assert.equal(j.combineText('', '', AUTO), AUTO);
-  assert.equal(j.uncombineText(AUTO, AUTO, ''), '');
+test('a new sentence only adds: every place, and undo gives back exactly what was there', () => {
+  for (const text of DAYS) {
+    for (const sentence of TYPED) {
+      for (let after = 0; after <= j.daySentences(text).length; after++) {
+        const longer = j.insertSentence(text, after, sentence);
+        assert.equal(longer.split(sentence).length, 2);
+        assert.equal(j.takeOut(longer, sentence), text);
+        const kept = plain(j.daySentences(longer)).map(s => s.text);
+        const added = plain(j.daySentences(sentence)).map(s => s.text);
+        kept.splice(after, added.length);
+        assert.deepEqual(kept, plain(j.daySentences(text)).map(s => s.text));   // same sentences, same order
+      }
+      assert.equal(j.takeOut(j.appendLine(text, sentence), sentence), text);
+    }
+  }
 });
 
-test('added once: no button, and no second copy', () => {
-  assert.equal(j.combineState(`${OWN}\n\n${AUTO}`, AUTO, AUTO), '');
-  assert.equal(j.combineText(`${OWN}\n\n${AUTO}`, AUTO, AUTO), `${OWN}\n\n${AUTO}`);
+test('the day fills itself, and later data changes only the automatic sentence', () => {
+  const day = refresh('', {}, AUTO);
+  assert.equal(day.text, 'הייתי בחיפה עם דנה. עשיתי 5,000 צעדים. הייתי שעה מול המחשב.');
+  const mine = j.insertSentence(day.text, 1, 'דיברתי עם אחותי.');
+  const later = refresh(mine, day.auto, [AUTO[0], ['steps', 'עשיתי 7,000 צעדים.'], ['meals', 'אכלתי סלט.'], AUTO[2]]);
+  assert.equal(later.text, 'הייתי בחיפה עם דנה. דיברתי עם אחותי. עשיתי 7,000 צעדים. אכלתי סלט. הייתי שעה מול המחשב.');
+  assert.deepEqual(refresh(later.text, later.auto, []), later);   // the server didn't answer: nothing changes
 });
 
-test('a later version of the day replaces only the added text, and can be undone', () => {
-  const before = `לפני\n\n${AUTO}\nאחרי`;
-  assert.equal(j.combineState(before, AUTO, LATER), 'update');
-  const after = j.combineText(before, AUTO, LATER);
-  assert.equal(after, `לפני\n\n${LATER}\nאחרי`);
-  assert.equal(j.uncombineText(after, LATER, AUTO), before);
+test('an automatic sentence you changed or deleted stays the way you left it', () => {
+  const auto = Object.fromEntries(AUTO);
+  const latest = [AUTO[0], ['steps', 'עשיתי 7,000 צעדים.'], AUTO[2]];
+  for (const text of ['הייתי בחיפה עם דנה. עשיתי 5,000 צעדים וזה היה קשה. הייתי שעה מול המחשב.', 'הייתי בחיפה עם דנה.', '']) {
+    assert.equal(refresh(text, auto, latest).text, text);
+  }
+  const inside = 'גם עשיתי 5,000 צעדים.';   // the same words inside your own sentence
+  assert.equal(refresh(inside, auto, latest).text, inside);
+  assert.equal(j.takeOut(inside, 'עשיתי 5,000 צעדים.'), inside);
 });
 
-test('added text you changed by hand is yours: never replaced, not offered again', () => {
-  const edited = `${OWN}\n\nהייתי בחיפה עם דנה. היה כיף!`;
-  assert.equal(j.combineState(edited, AUTO, LATER), '');
-  assert.equal(j.combineText(edited, AUTO, LATER), edited);
-  assert.equal(j.combineState('עשיתי 5,000 צעדים וזה היה קשה.', 'עשיתי 5,000 צעדים.', 'עשיתי 7,000 צעדים.'), '');
-  assert.equal(j.combineState(OWN, AUTO, LATER), 'add');   // you deleted all of it
+test('text written with no data yet stays, after the automatic sentences', () => {
+  assert.equal(refresh('יום טוב', {}, AUTO.slice(0, 1)).text, 'הייתי בחיפה עם דנה. יום טוב');
 });
 
-test('signs like $& in the text are just text', () => {
-  assert.equal(j.combineText(`א\n\n${AUTO}`, AUTO, 'קניתי ב-$& ו-$1.'), 'א\n\nקניתי ב-$& ו-$1.');
+test('two devices: what each one wrote is kept, old automatic numbers are not added twice', () => {
+  const base = 'עשיתי 5,000 צעדים.';
+  const merged = j.mergeDayText(base, 'עשיתי 7,000 צעדים. מהטאבלט.', 'עשיתי 6,000 צעדים. מהטלפון.',
+    [{ steps: 'עשיתי 6,000 צעדים.' }, { steps: base }, { steps: 'עשיתי 7,000 צעדים.' }]);
+  assert.equal(merged, 'עשיתי 7,000 צעדים. מהטאבלט.\nמהטלפון.');
 });
 
-test("places: your own first, else the ones the phone knew", () => {
+test('entries from before stay as they are', () => {
+  assert.equal(j.isAutoDay({ id: 'a', date: '2026-12-01', happened: 'ישן' }), false);
+  assert.equal(j.isAutoDay({ id: 'a', date: '2026-12-01', score: 7 }), false);
+  assert.equal(j.isAutoDay({ id: 'a', date: '2026-12-23', auto: {}, happened: 'חדש' }), true);
+  assert.equal(j.isAutoDay({ date: '2026-12-23' }), true);
+});
+
+// ---------- The same day open on two devices ----------
+
+const { context: k } = loadApp(['journaltext.js'], { autoGrow: () => {}, Event: class {} });
+const screen = () => { const box = { value: '' }; return { box, querySelector: () => box, dispatchEvent: () => {} }; };
+
+test('a screen where nothing was written takes the other device\'s text as it is', () => {
+  const saved = { happened: 'היה כיף.\nדברתי עם אחותי', typed: [{ id: '1', text: 'דברתי עם אחותי' }] };
+  const stored = { happened: 'דיברתי עם אחותי. היה ממש כיף.', typed: [{ id: '1', text: 'דיברתי עם אחותי.' }] };
+  for (const refreshedText of [undefined, 'עשיתי 5 צעדים. היה כיף.\nדברתי עם אחותי']) {
+    const editor = { saved: { ...saved }, draft: { ...saved, score: 7 }, refreshedText };
+    if (refreshedText) editor.draft.happened = refreshedText;
+    k.joinStoredDay(editor, stored, screen());
+    assert.equal(editor.draft.happened, stored.happened);
+  }
+  const editor = { saved: { ...saved }, draft: { ...saved, happened: `${saved.happened}\nמכאן.` } };
+  k.joinStoredDay(editor, stored, screen());
+  for (const line of ['מכאן.', 'היה ממש כיף.', 'היה כיף.']) assert.ok(editor.draft.happened.includes(line));   // both wrote: nothing is lost
+});
+
+test('a new screen joins the entry that is already there: its photos, words and score stay', () => {
+  const there = { id: 'a', date: '2026-12-23', photos: ['p1', 'p2'], people: ['דנה'], score: 8, happened: 'הייתי בים. נחמד.', auto: { where: 'הייתי בים.' } };
+  const editor = { id: null, draft: { date: '2026-12-23', photos: ['p3'], happened: 'הייתי בים. עשיתי 5 צעדים.\nמכאן.',
+    auto: { where: 'הייתי בים.', steps: 'עשיתי 5 צעדים.' }, typed: [{ id: 'x', text: 'מכאן.' }] } };
+  k.joinExistingDay(editor, there, screen());
+  assert.equal(editor.id, 'a');
+  assert.deepEqual(plain(editor.draft), { ...there, photos: ['p1', 'p2', 'p3'], happened: 'הייתי בים. נחמד.\nמכאן.', typed: [{ id: 'x', text: 'מכאן.' }] });
+});
+
+test('an old entry that is joined gets no automatic sentences', () => {
+  const editor = { id: null, draft: { date: '2026-12-01', photos: [], score: 6, happened: 'עשיתי 5 צעדים.', auto: { steps: 'עשיתי 5 צעדים.' } } };
+  k.joinExistingDay(editor, { id: 'a', date: '2026-12-01', happened: 'ישן', photos: ['p'] }, screen());
+  assert.deepEqual(plain(editor.draft), { date: '2026-12-01', photos: ['p'], score: 6, happened: 'ישן', id: 'a' });
+});
+
+test('people and places: your own first, else what the server knows', () => {
+  const { context: d, localStorage } = loadApp(['journaldraft.js']);
   localStorage.setItem('journal-drafts', JSON.stringify({ since: '2026-01-01', days: { '2026-01-02': { places: ['חיפה'] } } }));
-  assert.deepEqual(plain(j.placesOf({ date: '2026-01-02' })), ['חיפה']);
-  assert.deepEqual(plain(j.placesOf({ date: '2026-01-02', places: ['הים'] })), ['הים']);
-  assert.deepEqual(plain(j.placesOf({ date: '2026-01-03', places: [] })), []);
+  const names = entry => plain(d.namesOf({ date: '2026-01-02', ...entry }, 'places'));
+  assert.deepEqual(names({}), ['חיפה']);
+  assert.deepEqual(names({ places: ['הים'], auto: {} }), ['הים']);
+  assert.deepEqual(names({ places: [], auto: {} }), []);   // you removed it
+  assert.deepEqual(names({ places: [] }), ['חיפה']);        // an older entry with nothing in it
 });
 
 test('saving a journal day writes only what changed on this screen', () => {

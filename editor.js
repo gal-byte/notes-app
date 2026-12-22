@@ -330,8 +330,14 @@ function setupItemScreen() {
     // Journal: the title is the day; an entry with nothing in it isn't saved
     if (editor.group === 'journal') {
       draft.title = journalTitle(draft.date);
-      if ((draft.answer || '').trim() && !draft.question) draft.question = dayQuestion(draft.date);
+      if ((draft.answer || '').trim() && !draft.question) draft.question = questionFor(draft.date);
       if (!editor.id && !journalHasContent(draft)) return;
+      if (!editor.id) {
+        // The day got an entry meanwhile (another device): this one joins it, instead of a second one
+        const there = await journalEntryFor(draft.date);
+        if (there) joinExistingDay(editor, there, form);   // journaltext.js
+      }
+      if (editor.id) joinStoredDay(editor, await getItem(editor.id), form);   // journaltext.js
     }
     if (editor.group === 'movies' || editor.group === 'shows') markWatchDate(draft, form, editor.seenBefore);
     if (!editor.id) {
@@ -351,6 +357,7 @@ function setupItemScreen() {
       if (!(draft.title || '').trim()) return;  // don't create an item without a title
       const created = await addItem(editor.group, draft);
       editor.id = created.id;
+      editor.saved = { ...created };
       // Change the address quietly (unless this save happened while leaving)
       if (location.hash.startsWith('#/new/')) quietAddress(`#/item/${created.id}`);
     } else {

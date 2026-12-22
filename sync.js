@@ -73,6 +73,22 @@ async function localChangesSince(mark) {
   return changes;
 }
 
+// Every version sent since the server's last answer about it: { id: [updatedAt] }. The server may already have
+// one of them (the answer got lost, or you kept typing meanwhile). Then it is this device's own earlier text
+// and not another device's, and the server starts from it instead of merging it in (store.py).
+function addSentVersions(changes) {
+  let before = {};
+  try { before = JSON.parse(localStorage.getItem('syncSent')) || {}; } catch { /* starts empty */ }
+  const now = {};   // only what is still on its way: the rest is done
+  for (const change of changes) {
+    if (change.kind !== 'item' || change.deleted) continue;
+    const sent = before[change.id] || [];
+    if (sent.length) change.sent = sent;
+    now[change.id] = [...sent.filter(at => at !== change.updatedAt), change.updatedAt].slice(-20);
+  }
+  setSyncSetting('syncSent', JSON.stringify(now));
+}
+
 let syncRunning = null;
 let syncAgain = false;
 let applyingRemote = false;   // our own merge shouldn't start another sync
@@ -94,6 +110,7 @@ async function runSync() {
     // Journal photos first, so another device finds them when the entry arrives
     await uploadPendingPhotos().catch(() => {});
     const changes = await localChangesSince(syncSetting('syncMark'));
+    addSentVersions(changes);
     const response = await fetch(`${SERVER}/sync`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

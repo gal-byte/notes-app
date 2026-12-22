@@ -1,24 +1,25 @@
 // ============================================================
 // JOURNAL (יומן)
-// One entry per day, in short fields: a 1-10 score for the day,
-// the day's question, what happened, a good thing, a hard thing,
-// tomorrow, up to 10 photos and a video, people and places.
+// One entry per day. The day's text writes itself from what the server
+// knows (journaldraft.js, journaltext.js); you add only what's missing, in
+// one box, and a 1-10 score. Under "עוד": date, photos and a video, people,
+// places, a quote, recordings, workouts, food. Older entries also show
+// their own fields (the day's question, a good thing, a hard thing).
 //
 //   #/journal/today, #/journal/2026-11-18  → that day's entry
 //                                            (a new one if there's none)
 // The title is made by itself ("יום ג׳ 18.11"). Any past day can be
 // filled in. Photos are files on the home server (photos.js).
 //
-// At 21:00 the home server has an automatic draft of the day (shown
-// above the fields, journaldraft.js) and says so once (only when today
-// has no entry) and "לפני שנה היום" in the morning
+// At 21:00 the home server says once that the day is ready (only when
+// today has no entry) and "לפני שנה היום" in the morning
 // (journal.py in ~/notify). Both can be turned off in settings.
 //
 // Also here: the quote of the day, from the group ציטוטים.
 // ============================================================
 
 // Shown at the bottom of settings, to tell which version a phone runs
-const APP_VERSION = '22.12 · 1';
+const APP_VERSION = '22.12 · 2';
 
 const JOURNAL_WORDS = {
   today: 'היום',
@@ -34,7 +35,12 @@ const JOURNAL_WORDS = {
   places: 'מקומות',
   addPeople: 'מי היה?',
   addPlaces: 'איפה היית?',
-  addPlace: 'מקום',
+  missing: 'מה חסר?',
+  add: 'הוספה',
+  adding: 'רגע…',
+  addedLine: 'נוסף',
+  addedAsTyped: 'נוסף בסוף, כמו שכתבת',
+  more: 'עוד',
   addPhoto: 'תמונה',
   removePhoto: 'הסרת התמונה',
   tooManyPhotos: 'אפשר עד 10 תמונות ליום, נשמרו הראשונות',
@@ -209,7 +215,8 @@ function journalRows(entries, framed = false) {
 
 // autoDraft: the day's automatic draft, for what the entry itself doesn't have (journaldraft.js)
 function journalRow(entry, framed = false, autoDraft = null) {
-  const first = [...JOURNAL_TEXTS, 'answer'].map(key => (entry[key] || '').trim()).find(Boolean) || autoDraft?.text || '';
+  const text = isAutoDay(entry) ? refreshAuto(entry.happened, entry.auto, autoDraft?.auto).text : entry.happened;
+  const first = [text, entry.good, entry.hard, entry.tomorrow, entry.answer].map(value => (value || '').trim()).find(Boolean) || autoDraft?.text || '';
   const pictures = [...(entry.photos || []), ...(entry.video ? [entry.video] : [])].slice(0, framed ? 1 : 2);
   const thumbs = pictures.map(id => framed
     ? `<span class="frame tier-${scoreTier(entry.score)}"><img class="journal-thumb" data-photo-id="${escapeHtml(id)}" alt=""></span>`
@@ -231,7 +238,6 @@ async function journalViewHtml(items) {
     <a class="journal-today${hasToday ? ' done' : ''}" href="#/journal/today">
       ${icon(hasToday ? 'check' : 'pencil')}
       <span>${hasToday ? JOURNAL_WORDS.openToday : JOURNAL_WORDS.writeToday}</span>
-      ${hasToday ? '' : `<small>${escapeHtml(dayQuestion(today))}</small>`}
     </a>`;
   const tabs = `<div class="filter-chips journal-tabs">${Object.entries(JOURNAL_VIEWS).map(([view, label]) =>
     `<button type="button" class="chip${view === journalView ? ' selected' : ''}" data-journal-view="${view}">${label}</button>`
@@ -362,10 +368,9 @@ function journalGraphHtml(entries) {
 // People and places: tap one to see every day with them
 function journalPeopleHtml(entries) {
   const counts = { people: new Map(), places: new Map() };
-  const valuesOf = (entry, key) => (key === 'places' ? placesOf(entry) : entry[key] || []);   // journaldraft.js
   for (const entry of entries) {
     for (const key of ['people', 'places']) {
-      for (const value of valuesOf(entry, key)) counts[key].set(value, (counts[key].get(value) || 0) + 1);
+      for (const value of namesOf(entry, key)) counts[key].set(value, (counts[key].get(value) || 0) + 1);
     }
   }
   if (!counts.people.size && !counts.places.size) return `<p class="day-empty">${JOURNAL_LOOK.noPeople}</p>`;
@@ -382,7 +387,7 @@ function journalPeopleHtml(entries) {
 
   const days = journalTag
     ? sectionLabel(escapeHtml(journalTag.value)) +
-      journalRows(entries.filter(entry => valuesOf(entry, journalTag.key).includes(journalTag.value)))
+      journalRows(entries.filter(entry => namesOf(entry, journalTag.key).includes(journalTag.value)))
     : '';
   return section('people') + section('places') + days;
 }
@@ -440,45 +445,62 @@ function setupJournalScreen() {
 
 // ---------- The entry screen ----------
 
+// The day's text, the box for what's missing, the score. Everything else is under "עוד".
 function journalEditorHtml(draft) {
-  const question = draft.question || dayQuestion(draft.date || toISODate(new Date()));
-  const area = (key, label, hint = '') => `
+  const area = (key, label) => ((draft[key] || '').trim() ? `
     <label class="text-block">
       <span class="label">${label}</span>
-      <textarea data-key="${key}" dir="auto" rows="2" placeholder="${hint}">${escapeHtml(draft[key] || '')}</textarea>
-    </label>`;
+      <textarea data-key="${key}" dir="auto" rows="2">${escapeHtml(draft[key])}</textarea>
+    </label>` : '');
+  const quote = `
+      <div class="text-block journal-quote">
+        <span class="label">${JOURNAL_WORDS.quoteOfDay}</span>
+        <textarea data-key="quote" dir="auto" rows="1" placeholder="${JOURNAL_WORDS.quoteHint}">${escapeHtml(draft.quote || '')}</textarea>
+        <input type="text" class="journal-quote-by" data-key="quoteBy" dir="auto" placeholder="${JOURNAL_WORDS.quoteBy}" value="${escapeHtml(draft.quoteBy || '')}">
+      </div>`;
+  const hasPhotos = !!(draft.video || draft.photos?.length);
+  const photos = `
+      <div class="journal-photos tier-frame ${draft.score ? `tier-${scoreTier(draft.score)}` : ''}" id="journal-photos">${journalPhotosHtml(draft)}</div>`;
 
   return `
     <form class="editor journal-editor" id="editor">
       <h2 class="journal-title" id="journal-title">${escapeHtml(journalTitle(draft.date))}</h2>
-      <div class="props">
-        <label class="prop">${icon('calendar')}<span class="prop-name">תאריך</span>
-          <input type="date" class="prop-input" data-key="date" value="${escapeHtml(draft.date || '')}" max="${toISODate(new Date())}"></label>
-      </div>
+      <label class="text-block">
+        <textarea data-key="happened" dir="auto" rows="2" aria-label="${JOURNAL_WORDS.happened}">${escapeHtml(draft.happened || '')}</textarea>
+      </label>
       <div id="journal-draft"></div>
+      ${hasPhotos ? photos : ''}
+      <span class="label">${JOURNAL_WORDS.missing}</span>
+      <div class="day-add">
+        <textarea id="day-add" dir="auto" rows="1" maxlength="1000" aria-label="${JOURNAL_WORDS.missing}"></textarea>
+        <button type="button" class="pill-button approve" id="day-add-button" disabled>${JOURNAL_WORDS.add}</button>
+      </div>
       <div class="score-field" id="score-field">
         <span class="label">${JOURNAL_WORDS.score}</span>
         <div class="score-buttons">${scoreButtons(draft.score)}</div>
       </div>
-      <div id="journal-workouts"></div>
-      <div id="journal-food"></div>
-      <div id="journal-movies"></div>
-      ${area('answer', escapeHtml(question))}
-      ${area('happened', JOURNAL_WORDS.happened)}
+      ${area('answer', escapeHtml(draft.question || questionFor(draft.date || toISODate(new Date()))))}
       ${area('good', JOURNAL_WORDS.good)}
       ${area('hard', JOURNAL_WORDS.hard)}
-      ${(draft.tomorrow || '').trim() ? `${area('tomorrow', JOURNAL_WORDS.tomorrow)}
-      <div id="tomorrow-reminder">${tomorrowButtonHtml(draft)}</div>` : ''}
-      <div class="text-block journal-quote">
-        <span class="label">${JOURNAL_WORDS.quoteOfDay}</span>
-        <textarea data-key="quote" dir="auto" rows="2" placeholder="${JOURNAL_WORDS.quoteHint}">${escapeHtml(draft.quote || '')}</textarea>
-        <input type="text" class="journal-quote-by" data-key="quoteBy" dir="auto" placeholder="${JOURNAL_WORDS.quoteBy}" value="${escapeHtml(draft.quoteBy || '')}">
-      </div>
-      <div class="journal-photos tier-frame ${draft.score ? `tier-${scoreTier(draft.score)}` : ''}" id="journal-photos">${journalPhotosHtml(draft)}</div>
-      ${chipsFieldHtml('people', JOURNAL_WORDS.people, JOURNAL_WORDS.addPeople, draft.people || [])}
-      ${(draft.places || []).length ? '' : `<button type="button" class="quiet-line text-button" id="add-place">${icon('plus', 'inline')} ${JOURNAL_WORDS.addPlace}</button>`}
-      ${chipsFieldHtml('places', JOURNAL_WORDS.places, JOURNAL_WORDS.addPlaces, draft.places || [], !(draft.places || []).length)}
-      ${voiceFieldHtml(draft.voices)}
+      ${area('tomorrow', JOURNAL_WORDS.tomorrow)}
+      ${(draft.tomorrow || '').trim() ? `<div id="tomorrow-reminder">${tomorrowButtonHtml(draft)}</div>` : ''}
+      ${(draft.quote || '').trim() ? quote : ''}
+      <details class="creami-more" id="journal-more">
+        <summary>${JOURNAL_WORDS.more}</summary>
+        <div class="props">
+          <label class="prop">${icon('calendar')}<span class="prop-name">תאריך</span>
+            <input type="date" class="prop-input" data-key="date" value="${escapeHtml(draft.date || '')}" max="${toISODate(new Date())}"></label>
+        </div>
+        ${hasPhotos ? '' : photos}
+        ${chipsFieldHtml('people', JOURNAL_WORDS.people, JOURNAL_WORDS.addPeople, draft.people || [])}
+        ${chipsFieldHtml('places', JOURNAL_WORDS.places, JOURNAL_WORDS.addPlaces, draft.places || [])}
+        ${(draft.quote || '').trim() ? '' : quote}
+        ${voiceFieldHtml(draft.voices)}
+        <div id="journal-route"></div>
+        <div id="journal-workouts"></div>
+        <div id="journal-food"></div>
+        <div id="journal-movies"></div>
+      </details>
       <div class="editor-actions">
         <button type="button" class="text-button" id="share-button">${icon('share', 'inline')} ${TEXT.share}</button>
         <button type="button" class="text-button danger" id="delete-button">${TEXT.deleteItem}</button>
@@ -533,9 +555,9 @@ function journalPhotosHtml(draft, making = null) {
   return photos + addPhoto + video;
 }
 
-function chipsFieldHtml(key, label, hint, values, hidden = false) {
+function chipsFieldHtml(key, label, hint, values) {
   return `
-    <div class="chips-field" data-chips="${key}"${hidden ? ' hidden' : ''}>
+    <div class="chips-field" data-chips="${key}">
       <span class="label">${label}</span>
       <div class="chips-box">
         <span class="chips-selected">${values.map(v => chipHtml(v, true)).join('')}</span>
@@ -593,49 +615,45 @@ function setupJournalEditor(form, editor, saveSoon) {
     }
     savedDate = iso;
     form.querySelector('#journal-title').textContent = journalTitle(iso);
+    dayText.clearAuto();
     showDraft(iso);
     showFood(iso);
     showMovies(iso);
   });
 
   // That day's sleep, steps and workouts (Health Connect / Strava; read-only, not part of the entry)
-  let drawnDraft = null;   // the automatic draft on the screen now
   async function showWorkouts(iso) {
     const [day, workouts] = await Promise.all([healthDayOn(iso), workoutsOn(iso)]);
     if ((draft.date || iso) !== iso) return;   // another day was picked meanwhile
-    // Steps the draft above already tells aren't repeated
-    const shown = day && drawnDraft?.steps ? { ...day, steps: 0 } : day;
-    form.querySelector('#journal-workouts').innerHTML = dayActivityHtml(shown, workouts);
+    form.querySelector('#journal-workouts').innerHTML = dayActivityHtml(day, workouts);
   }
 
-  // The automatic draft (journaldraft.js; read-only, not part of the entry): the copy kept
-  // here right away, the server's when it comes
+  // What the server knows about the day: the copy kept here right away, the server's when it comes
   const draftBox = form.querySelector('#journal-draft');
-  // The question answered is the one on the screen then, also if the draft asks another one later
-  const answerBox = form.querySelector('textarea[data-key="answer"]');
-  const questionLabel = answerBox.closest('.text-block').querySelector('.label');
-  answerBox.addEventListener('input', () => {
-    if (!answerBox.value.trim()) draft.question = '';
-    else if (!draft.question) draft.question = questionLabel.textContent;
-  });
+  const dayText = setupDayText(form, editor, saveSoon);   // journaltext.js
+  const chipFields = [];
   setupDraftPhotos(draftBox);
-  const refreshCombine = setupCombine(form, editor, () => drawnDraft);
+  let drawnDraft = null;
   async function showDraft(iso) {
     const day = iso || toISODate(new Date());
     const draw = () => {
       drawnDraft = keptDrafts().days[day] || null;
-      draftBox.innerHTML = draftHtml(drawnDraft);
-      refreshCombine();
-      if (!draft.question && !(draft.answer || '').trim()) questionLabel.textContent = dayQuestion(day);
-      showWorkouts(day);
+      draftBox.innerHTML = draftHtml(drawnDraft, !isAutoDay(draft));
+      form.querySelector('#journal-route').innerHTML = draftRouteHtml(drawnDraft?.route);
+      dayText.refresh(drawnDraft?.auto);
+      chipFields.forEach(redraw => redraw());
     };
     draw();
-    await loadDrafts(day, day);
+    showWorkouts(day);
+    const answer = await loadDrafts(day, day, true);
+    if (!form.isConnected || (draft.date || day) !== day) return;
     // Compared with what's drawn: the list's own request may have brought it first
-    if ((draft.date || day) === day &&
-        JSON.stringify(keptDrafts().days[day] || null) !== JSON.stringify(drawnDraft)) draw();
+    if (JSON.stringify(keptDrafts().days[day] || null) !== JSON.stringify(drawnDraft)) draw();
+    if (answer !== null) dayText.refresh(drawnDraft?.auto, true);
   }
   showDraft(draft.date);
+  form.querySelector('#journal-more').addEventListener('toggle', event =>
+    event.currentTarget.querySelectorAll('textarea').forEach(autoGrow));
 
   // That day's calories and protein from ארוחות (read-only; tap opens the meals)
   async function showFood(iso) {
@@ -780,14 +798,6 @@ function setupJournalEditor(form, editor, saveSoon) {
     saveSoon();
   });
 
-  // The phone keeps track of places by itself, so their box only opens when you ask for it
-  form.querySelector('#add-place')?.addEventListener('click', event => {
-    event.currentTarget.remove();
-    const field = form.querySelector('[data-chips="places"]');
-    field.hidden = false;
-    field.querySelector('.chips-input').focus();
-  });
-
   // People and places: chips
   form.querySelectorAll('[data-chips]').forEach(async field => {
     const key = field.dataset.chips;
@@ -795,8 +805,10 @@ function setupJournalEditor(form, editor, saveSoon) {
     const suggestBox = field.querySelector('.chips-suggest');
     const used = await usedBefore(key);
 
+    // What the server knows is already there; it becomes your list only when you change it
+    const shown = () => (isAutoDay(draft) ? namesOf(draft, key, drawnDraft) : draft[key] || []);
     function redraw() {
-      const values = draft[key] || [];
+      const values = shown();
       field.querySelector('.chips-selected').innerHTML = values.map(v => chipHtml(v, true)).join('');
       const typed = input.value.trim();
       const suggestions = used.filter(v => !values.includes(v) && (!typed || v.includes(typed))).slice(0, 8);
@@ -804,8 +816,8 @@ function setupJournalEditor(form, editor, saveSoon) {
     }
     function add(value) {
       value = value.trim().replace(/,$/, '').trim();
-      if (!value || (draft[key] || []).includes(value)) return;
-      draft[key] = [...(draft[key] || []), value];
+      if (!value || shown().includes(value)) return;
+      draft[key] = [...shown(), value];
       if (!used.includes(value)) used.unshift(value);
       input.value = '';
       redraw();
@@ -825,12 +837,20 @@ function setupJournalEditor(form, editor, saveSoon) {
       if (addButton) { add(addButton.dataset.chipAdd); return; }
       const removeButton = event.target.closest('[data-chip-remove]');
       if (removeButton) {
-        draft[key] = (draft[key] || []).filter(v => v !== removeButton.dataset.chipRemove);
+        draft[key] = shown().filter(v => v !== removeButton.dataset.chipRemove);
         redraw();
         saveSoon();
       }
     });
+    chipFields.push(redraw);
     redraw();
+  });
+
+  // This screen joined an entry that came from another device (journaltext.js)
+  form.addEventListener('day-joined', () => {
+    form.querySelector('.score-buttons').innerHTML = scoreButtons(draft.score);
+    redrawPhotos();
+    chipFields.forEach(redraw => redraw());
   });
 
   fillJournalPhotos(form);
