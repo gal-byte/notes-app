@@ -41,6 +41,7 @@ const APP_FILES = [
   'journaldraft.js',
   'strava.js',
   'health.js',
+  'phonetime.js',
   'sections.js',
   'media.js',
   'editor.js',

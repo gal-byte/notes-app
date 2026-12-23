@@ -18,7 +18,7 @@
 // ============================================================
 
 // Shown at the bottom of settings, to tell which version a phone runs
-const APP_VERSION = '23.12 · 2';
+const APP_VERSION = '23.12 · 3';
 
 const JOURNAL_WORDS = {
   today: 'היום',
@@ -1002,6 +1002,7 @@ async function journalSettingsHtml() {
       sub: disabled ? '' : JOURNAL_WORDS.morningSub,
       end: switchHtml('journal-morning', options?.morning, disabled) }),
     ...await healthSettingsRows(),
+    ...await phoneTimeSettingsRows(),
     ...await stravaSettingsRows(),
   ]);
 }
