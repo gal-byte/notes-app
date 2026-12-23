@@ -18,7 +18,7 @@
 // ============================================================
 
 // Shown at the bottom of settings, to tell which version a phone runs
-const APP_VERSION = '22.12 · 3';
+const APP_VERSION = '23.12 · 1';
 
 const JOURNAL_WORDS = {
   today: 'היום',
@@ -69,6 +69,7 @@ const JOURNAL_WORDS = {
   dateTaken: 'כבר יש יומן ליום הזה, הוא נפתח',
   quoteOfDay: 'ציטוט היום',
   writeThisDay: 'לכתוב יומן על היום הזה',
+  quoteOptional: 'ציטוט (לא חובה)',
   quoteHint: 'משפט ששמעת או קראת היום',
   quoteBy: 'מי אמר?',
   empty: 'עוד אין כאן כלום',
@@ -483,11 +484,13 @@ function journalEditorHtml(draft) {
       <p class="day-tonight" id="day-tonight" hidden>${JOURNAL_WORDS.storyTonight}</p>
       <div id="day-story-button"></div>
       <p class="day-notice" id="day-notice" dir="auto" hidden></p>
-      <div class="day-ask">
-        <p id="day-question"></p>
+      ${dayBoxHtml('day-add', JOURNAL_WORDS.addMore)}
+      ${dayBoxHtml('day-answer')}
+      <div class="day-ask journal-quote">
+        <p id="day-quote-label">${JOURNAL_WORDS.quoteOptional}</p>
         <div class="day-add">
-          <textarea id="day-add" dir="auto" rows="1" maxlength="1000" aria-labelledby="day-question"></textarea>
-          <button type="button" class="pill-button approve" id="day-add-button" disabled>${JOURNAL_WORDS.add}</button>
+          <textarea data-key="quote" dir="auto" rows="1" placeholder="${JOURNAL_WORDS.quoteHint}" aria-labelledby="day-quote-label">${escapeHtml(draft.quote || '')}</textarea>
+          <label class="journal-quote-who"><span>${JOURNAL_WORDS.quoteBy}</span><input type="text" class="journal-quote-by" data-key="quoteBy" dir="auto" placeholder="${JOURNAL_WORDS.quoteBy}" value="${escapeHtml(draft.quoteBy || '')}"></label>
         </div>
       </div>
       <details class="creami-more" id="journal-more">
@@ -509,11 +512,6 @@ function journalEditorHtml(draft) {
           <div class="journal-photos tier-frame ${draft.score ? `tier-${scoreTier(draft.score)}` : ''}" id="journal-photos">${journalPhotosHtml(draft)}</div>
           ${chipsFieldHtml('people', JOURNAL_WORDS.people, JOURNAL_WORDS.addPeople, draft.people || [])}
           ${chipsFieldHtml('places', JOURNAL_WORDS.places, JOURNAL_WORDS.addPlaces, draft.places || [])}
-          <div class="text-block journal-quote">
-            <span class="label">${JOURNAL_WORDS.quoteOfDay}</span>
-            <textarea data-key="quote" dir="auto" rows="1" placeholder="${JOURNAL_WORDS.quoteHint}">${escapeHtml(draft.quote || '')}</textarea>
-            <input type="text" class="journal-quote-by" data-key="quoteBy" dir="auto" placeholder="${JOURNAL_WORDS.quoteBy}" value="${escapeHtml(draft.quoteBy || '')}">
-          </div>
           ${voiceFieldHtml(draft.voices)}
           <div id="journal-workouts"></div>
           <div id="journal-food"></div>
@@ -525,6 +523,18 @@ function journalEditorHtml(draft) {
         </details>
       </details>
     </form>`;
+}
+
+// A box with its own הוספה (journaltext.js): #<id>-box around, #<id>-label above, #<id> the text, #<id>-button
+function dayBoxHtml(id, label = '') {
+  return `
+      <div class="day-ask" id="${id}-box">
+        <p id="${id}-label">${label}</p>
+        <div class="day-add">
+          <textarea id="${id}" dir="auto" rows="1" maxlength="1000" aria-labelledby="${id}-label"></textarea>
+          <button type="button" class="pill-button approve" id="${id}-button" disabled>${JOURNAL_WORDS.add}</button>
+        </div>
+      </div>`;
 }
 
 function dayScoreHtml(score) {
@@ -697,12 +707,11 @@ function setupJournalEditor(form, editor, saveSoon) {
     notice.textContent = drawnDraft?.notices?.[0] || '';
     notice.hidden = !notice.textContent;
 
-    // The question, until it's answered; then only the box
+    // The question and its box, until it's answered (it stays while the answer is on its way)
     const answered = (draft.answer || '').trim() || (draft.typed || []).some(line => line.q);
-    const question = form.querySelector('#day-question');
-    question.dataset.question = answered ? '' : drawnDraft?.question || questionFor(day);
-    question.textContent = question.dataset.question || JOURNAL_WORDS.addMore;
-    question.className = answered ? 'day-more' : '';
+    const answerBox = form.querySelector('#day-answer-box');
+    answerBox.hidden = !!answered && !answerBox.dataset.busy;
+    if (!answered) form.querySelector('#day-answer-label').textContent = drawnDraft?.question || questionFor(day);
 
     form.querySelector('#day-details').innerHTML = dayDetailsHtml(draft, drawnDraft);
     const lines = ownLines(draft);

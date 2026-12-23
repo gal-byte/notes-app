@@ -177,19 +177,7 @@ function joinExistingDay(editor, there, form) {
 function setupDayText(form, editor, { save, redraw }) {
   const { draft } = editor;
   const text = form.querySelector('#day-text');
-  const box = form.querySelector('#day-add');
-  const button = form.querySelector('#day-add-button');
   const story = () => keptDrafts().days[draft.date]?.story;
-  // What's typed but not added yet waits on this device
-  const waitingKey = () => `journal-box-${draft.date}`;
-  const setBox = value => {
-    box.value = value;
-    button.disabled = !value.trim();
-    autoGrow(box);
-    try { if (value) localStorage.setItem(waitingKey(), value); else localStorage.removeItem(waitingKey()); } catch { /* fine */ }
-  };
-  try { setBox(localStorage.getItem(waitingKey()) || ''); } catch { /* starts empty */ }
-  box.addEventListener('input', () => setBox(box.value));
 
   // Changing the text by hand makes it yours; what you typed before stays in "typed"
   text.addEventListener('input', () => {
@@ -218,12 +206,6 @@ function setupDayText(form, editor, { save, redraw }) {
     text.hidden = !text.value;
     if (text.value) autoGrow(text);
   }
-
-  const busy = on => {
-    box.disabled = on;
-    button.disabled = on || !box.value.trim();
-    button.textContent = on ? JOURNAL_WORDS.adding : JOURNAL_WORDS.add;
-  };
 
   let synced = true;
   const store = async () => { synced = await save(); };
@@ -255,45 +237,77 @@ function setupDayText(form, editor, { save, redraw }) {
     return true;
   }
 
-  button.addEventListener('click', async () => {
-    const raw = box.value.trim();
-    if (!raw) return;
-    const question = form.querySelector('#day-question').dataset.question;
-    const line = { id: crypto.randomUUID(), raw, text: raw, at: Date.now(), ...(question ? { q: question } : {}) };
-    draft.typed = [...(draft.typed || []), line];
-    setBox('');
-    haptic();
-    busy(true);
-    const own = !hasStory(draft);
-    let done;
-    if (own) done = await addToOwnText(line);
-    else {
-      redraw();
-      await store();
-      done = await ask();
-    }
-    if (!form.isConnected) return;
-    busy(false);
-    showToast(done ? JOURNAL_WORDS.addedLine : own ? JOURNAL_WORDS.addedAsTyped : JOURNAL_WORDS.addedWaits, {
-      ms: 8000,
-      action: TEXT.undo,
-      onAction: async () => {
-        const added = (draft.typed || []).find(x => x.id === line.id);
-        if (!form.isConnected || !added) return;
-        if (own) {
-          const key = textKey(draft);
-          const without = takeOut(draft[key] || '', added.text);
-          if (without === (draft[key] || '')) return;   // changed by hand since: it stays
-          draft[key] = without;
-        }
-        draft.typed = draft.typed.filter(x => x.id !== line.id);
-        if (!box.value.trim()) setBox(raw);
+  // The two boxes, each with its own הוספה: anything about the day, and the answer to the question.
+  // One line at a time: while one is added the other can be typed in, but not sent.
+  let adding = false;
+  const boxes = [setupBox('day-add', 'journal-box'), setupBox('day-answer', 'journal-answer')];
+
+  function setupBox(id, waitingName) {
+    const around = form.querySelector(`#${id}-box`);
+    const box = form.querySelector(`#${id}`);
+    const button = form.querySelector(`#${id}-button`);
+    const drawButton = () => { button.disabled = adding || !box.value.trim(); };
+    // What's typed but not added yet waits on this device
+    const waitingKey = () => `${waitingName}-${draft.date}`;
+    const setBox = value => {
+      box.value = value;
+      drawButton();
+      autoGrow(box);
+      try { if (value) localStorage.setItem(waitingKey(), value); else localStorage.removeItem(waitingKey()); } catch { /* fine */ }
+    };
+    try { setBox(localStorage.getItem(waitingKey()) || ''); } catch { /* starts empty */ }
+    box.addEventListener('input', () => setBox(box.value));
+
+    const busy = on => {
+      adding = on;
+      box.disabled = on;
+      button.textContent = on ? JOURNAL_WORDS.adding : JOURNAL_WORDS.add;
+      if (on) around.dataset.busy = '1'; else delete around.dataset.busy;
+      boxes.forEach(draw => draw());
+    };
+
+    button.addEventListener('click', async () => {
+      const raw = box.value.trim();
+      if (!raw || adding) return;
+      const question = id === 'day-answer' ? form.querySelector('#day-answer-label').textContent : '';
+      const line = { id: crypto.randomUUID(), raw, text: raw, at: Date.now(), ...(question ? { q: question } : {}) };
+      draft.typed = [...(draft.typed || []), line];
+      setBox('');
+      haptic();
+      busy(true);
+      const own = !hasStory(draft);
+      let done;
+      if (own) done = await addToOwnText(line);
+      else {
         redraw();
         await store();
-        if (!own && done) ask('undo');
-      },
+        done = await ask();
+      }
+      if (!form.isConnected) return;
+      busy(false);
+      redraw();   // an answered question goes
+      showToast(done ? JOURNAL_WORDS.addedLine : own ? JOURNAL_WORDS.addedAsTyped : JOURNAL_WORDS.addedWaits, {
+        ms: 8000,
+        action: TEXT.undo,
+        onAction: async () => {
+          const added = (draft.typed || []).find(x => x.id === line.id);
+          if (!form.isConnected || !added) return;
+          if (own) {
+            const key = textKey(draft);
+            const without = takeOut(draft[key] || '', added.text);
+            if (without === (draft[key] || '')) return;   // changed by hand since: it stays
+            draft[key] = without;
+          }
+          draft.typed = draft.typed.filter(x => x.id !== line.id);
+          redraw();
+          if (!box.value.trim()) setBox(raw);
+          await store();
+          if (!own && done) ask('undo');
+        },
+      });
     });
-  });
+    return drawButton;
+  }
 
   // Back from your own text to the story: what you wrote in it by hand becomes a line of yours, so the story has it too
   function backToStory() {
