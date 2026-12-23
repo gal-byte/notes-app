@@ -18,8 +18,8 @@ CSS: `style.css` (shared), then `journal.css`, then `food.css`; the order in `in
 
 ## The journal's day page (2026-12-22, `journal.js`, `journaltext.js`, `journaldraft.js`)
 - Top to bottom: the date and a score badge (tap: 1-10), the best photo (the others open from it), a short **story**, at most
-  one unusual thing, then three boxes: **להוסיף משהו** (anything about the day), the **question of the day** (goes once answered) and an
-  optional **quote** with who said it (saved as you type; not part of the story). Folded under **פרטי היום**: the plain facts, your own words as
+  one unusual thing, then: **להוסיף משהו** (anything about the day), the **question of the day** in a card (goes once answered) and
+  a small **ציטוט** button that opens a line for a quote and who said it (saved as you type; not part of the story). Folded under **פרטי היום**: the plain facts, your own words as
   typed, and **עוד** (date, photos, video, people, places, recordings, workouts, food, movies, share, delete).
 - A line from the first two boxes is saved as typed (`typed`) and never changed; the home server then writes
   the story again with it (notify `docs/journal.md`). **ביטול** takes the line out and brings the story before back.

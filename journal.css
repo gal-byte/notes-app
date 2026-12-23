@@ -86,19 +86,27 @@
 .quote-card q { font-size: 17px; line-height: 1.5; quotes: '״' '״'; }
 .quote-card cite { font-size: 14px; font-style: normal; color: var(--muted); }
 
-/* The boxes: anything about the day, the answer to the question, a quote */
+/* The boxes: anything about the day, and the answer to the question */
 .day-add { display: flex; align-items: flex-end; gap: 8px; margin: 0 var(--side) 8px; padding: 6px 6px 6px 6px; padding-inline-start: 14px; background: var(--fill); border-radius: 22px; }
 .day-add textarea { flex: 1; min-width: 0; padding: 7px 0; font: inherit; line-height: 1.5; color: var(--text); background: none; border: none; outline: none; resize: none; overflow: hidden; }
 .day-add button:disabled { opacity: .45; }
 
 .journal-title { margin: 4px var(--side) 0; font-size: 28px; font-weight: 700; }
 .journal-editor .text-block textarea { min-height: 2.5em; }
-/* Who said it: only once there is a quote */
-.journal-quote .day-add { flex-direction: column; align-items: stretch; gap: 0; padding-inline-end: 14px; }
-.journal-quote-who { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
+/* The question is a card: the question, and the answer under it */
+#day-answer-box { margin-inline: var(--side); padding: 14px 16px 10px; background: var(--fill); border-radius: 18px; }
+#day-answer-box p { margin: 0; }
+#day-answer-box .day-add { margin: 0; padding: 4px 0 0; background: none; border-radius: 0; }
+#day-answer-box .pill-button { margin-inline-end: -6px; }
+/* The quote: a small button, then a small line of text. Who said it: only once there is a quote */
+.day-quote-open { display: flex; align-items: center; gap: 4px; min-height: 40px; margin: 8px var(--side) 0; padding: 0; font: inherit; font-size: 14px; color: var(--muted); background: none; border: none; }
+.day-quote-open svg { width: 14px; height: 14px; }
+.journal-quote { margin: 16px var(--side) 0; padding-inline-start: 12px; border-inline-start: 2px solid var(--accent); }
+.journal-quote textarea { display: block; width: 100%; padding: 2px 0; font: inherit; font-size: 15px; line-height: 1.5; color: var(--text); background: none; border: none; outline: none; resize: none; overflow: hidden; }
+.journal-quote-who { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
 .journal-quote textarea:placeholder-shown + .journal-quote-who:has(:placeholder-shown) { display: none; }
 .journal-quote-by {
-  flex: 1; min-width: 0; padding: 8px 0; font: inherit; font-size: 14px; color: var(--text);
+  flex: 1; min-width: 0; padding: 4px 0; font: inherit; font-size: 13px; color: var(--text);
   background: none; border: none; outline: none;
 }
 .journal-quote :placeholder-shown { direction: rtl; }

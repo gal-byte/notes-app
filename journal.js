@@ -18,7 +18,7 @@
 // ============================================================
 
 // Shown at the bottom of settings, to tell which version a phone runs
-const APP_VERSION = '23.12 · 1';
+const APP_VERSION = '23.12 · 2';
 
 const JOURNAL_WORDS = {
   today: 'היום',
@@ -69,7 +69,7 @@ const JOURNAL_WORDS = {
   dateTaken: 'כבר יש יומן ליום הזה, הוא נפתח',
   quoteOfDay: 'ציטוט היום',
   writeThisDay: 'לכתוב יומן על היום הזה',
-  quoteOptional: 'ציטוט (לא חובה)',
+  addQuote: 'ציטוט',
   quoteHint: 'משפט ששמעת או קראת היום',
   quoteBy: 'מי אמר?',
   empty: 'עוד אין כאן כלום',
@@ -486,12 +486,10 @@ function journalEditorHtml(draft) {
       <p class="day-notice" id="day-notice" dir="auto" hidden></p>
       ${dayBoxHtml('day-add', JOURNAL_WORDS.addMore)}
       ${dayBoxHtml('day-answer')}
-      <div class="day-ask journal-quote">
-        <p id="day-quote-label">${JOURNAL_WORDS.quoteOptional}</p>
-        <div class="day-add">
-          <textarea data-key="quote" dir="auto" rows="1" placeholder="${JOURNAL_WORDS.quoteHint}" aria-labelledby="day-quote-label">${escapeHtml(draft.quote || '')}</textarea>
+      <button type="button" class="day-quote-open" id="day-quote-open"${draft.quote || draft.quoteBy ? ' hidden' : ''}>${icon('plus')}${JOURNAL_WORDS.addQuote}</button>
+      <div class="journal-quote" id="day-quote"${draft.quote || draft.quoteBy ? '' : ' hidden'}>
+          <textarea data-key="quote" dir="auto" rows="1" placeholder="${JOURNAL_WORDS.quoteHint}" aria-label="${JOURNAL_WORDS.addQuote}">${escapeHtml(draft.quote || '')}</textarea>
           <label class="journal-quote-who"><span>${JOURNAL_WORDS.quoteBy}</span><input type="text" class="journal-quote-by" data-key="quoteBy" dir="auto" placeholder="${JOURNAL_WORDS.quoteBy}" value="${escapeHtml(draft.quoteBy || '')}"></label>
-        </div>
       </div>
       <details class="creami-more" id="journal-more">
         <summary>${JOURNAL_WORDS.details}</summary>
@@ -690,6 +688,12 @@ function setupJournalEditor(form, editor, saveSoon) {
     drawHero();
     saveSoon();
     showToast(DRAFT_WORDS.coverSet);
+  });
+  // The quote is only a small button until it's wanted
+  form.querySelector('#day-quote-open').addEventListener('click', event => {
+    event.currentTarget.hidden = true;
+    form.querySelector('#day-quote').hidden = false;
+    form.querySelector('#day-quote textarea').focus();
   });
   const chipFields = [];
   const storyBox = form.querySelector('#day-story-actions');
