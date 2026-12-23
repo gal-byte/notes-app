@@ -72,7 +72,7 @@ async function calendarHtml() {
       const cover = journalCover(entry);
       classes.push(cover ? 'journal-framed' : 'journal-filled');
       if (entry.score) classes.push(`tier-${scoreTier(entry.score)}`);
-      if (cover) picture = `<img class="cal-photo" data-photo-id="${escapeHtml(cover)}" alt="">`;
+      if (cover) picture = `<img class="cal-photo" ${journalPictureSource(entry, cover)} alt="">`;
     }
 
     cells += `
@@ -141,6 +141,7 @@ function calendarJournalHtml(entry) {
 
 function setupCalendar() {
   const box = document.getElementById('calendar');
+  hideMissingDraftPhotos(box);   // a chosen photo of the server's, while it can't be reached
 
   async function redraw() {
     box.innerHTML = await calendarHtml();

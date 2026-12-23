@@ -11,6 +11,9 @@ const DRAFT_WORDS = {
   more: 'עוד ימים',
   enlarge: 'כל התמונות של היום',
   close: 'סגירה',
+  makeCover: 'להפוך לתמונה הראשית',
+  isCover: 'התמונה הראשית',
+  coverSet: 'זאת התמונה הראשית של היום',
   route: 'המסלול של היום',
 };
 const DRAFT_DAYS = 60;          // how many days back the list asks for, and how many "עוד ימים" adds
@@ -103,11 +106,15 @@ function dayDetailsHtml(entry, draft) {
 
 // ---------- The day's photos: yours and the ones the server found ----------
 
-// The best one first: your first photo, else the server's pick
+// The best one first: the one you chose ("cover"), else your first photo, else the server's pick
 function dayPhotos(entry, draft) {
   const own = (entry.photos || []).map(id => ({ own: id }));
   const found = [...(draft?.photos || [])].sort((a, b) => (b === draft.best) - (a === draft.best)).map(id => ({ found: id }));
-  return [...own, ...found];
+  const all = [...own, ...found];
+  if (!entry.cover) return all;
+  const chosen = photo => (photo.own || photo.found) === entry.cover;
+  // One of the server's that isn't among its picks any more still counts
+  return [all.find(chosen) || { found: entry.cover }, ...all.filter(photo => !chosen(photo))];
 }
 
 async function fillDayPhoto(img, photo) {
@@ -117,7 +124,8 @@ async function fillDayPhoto(img, photo) {
 }
 
 // One large picture; the rest open from it. A photo that's gone leaves no empty space.
-function drawDayHero(box, entry, draft) {
+// onCover(id): another photo was chosen as the main one
+function drawDayHero(box, entry, draft, onCover) {
   const photos = dayPhotos(entry, draft);
   const now = JSON.stringify([photos, entry.video]);
   if (box.dataset.now === now) return;
@@ -137,15 +145,17 @@ function drawDayHero(box, entry, draft) {
     box.replaceChildren();
     delete box.dataset.now;
   });
-  box.querySelector('button').addEventListener('click', () => openDayPhotos(photos, entry.video));
+  box.querySelector('button').addEventListener('click', () => openDayPhotos(photos, entry.video, onCover));
   fillDayPhoto(img, photos[0]);
 }
 
-// All of them, across the screen; swipe between them, tap or go back to close
-function openDayPhotos(photos, video) {
+// All of them, across the screen, the main one first; swipe between them, tap or go back to close
+function openDayPhotos(photos, video, onCover) {
   const view = document.createElement('dialog');
   view.className = 'day-viewer';
-  view.innerHTML = `<div>${photos.map(() => '<figure><img alt=""></figure>').join('')}${
+  view.innerHTML = `<div>${photos.map((photo, i) => `<figure><img alt="">${photos.length < 2 ? '' : i
+      ? `<button type="button" class="day-cover" data-cover="${escapeHtml(photo.own || photo.found)}">${icon('star')}${DRAFT_WORDS.makeCover}</button>`
+      : `<span class="day-cover">${icon('check')}${DRAFT_WORDS.isCover}</span>`}</figure>`).join('')}${
     video ? `<figure><video data-video-id="${escapeHtml(video)}" controls playsinline preload="metadata"></video></figure>` : ''}</div>
     <button type="button" aria-label="${DRAFT_WORDS.close}">${icon('x')}</button>`;
   document.body.append(view);
@@ -157,7 +167,12 @@ function openDayPhotos(photos, video) {
   const close = () => view.close();
   window.addEventListener('hashchange', close, { once: true });
   view.addEventListener('close', () => { window.removeEventListener('hashchange', close); view.remove(); });
-  view.addEventListener('click', event => { if (!event.target.closest('video')) close(); });
+  view.addEventListener('click', event => {
+    if (event.target.closest('video')) return;
+    const cover = event.target.closest('[data-cover]')?.dataset.cover;
+    close();
+    if (cover) onCover(cover);
+  });
   view.showModal();
 }
 
@@ -177,8 +192,7 @@ function hideMissingDraftPhotos(box) {
   }, true);
 }
 
-function draftThumb(draft) {
-  const id = draft?.best || draft?.photos?.[0];
+function draftThumb(draft, id = draft?.best || draft?.photos?.[0]) {
   return id ? `<img class="thumb journal-thumb" data-draft-thumb src="${escapeHtml(draftPhotoSrc(id))}" loading="lazy" alt="">` : '';
 }
 

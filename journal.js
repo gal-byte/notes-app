@@ -151,7 +151,7 @@ function scoreBadge(score) {
 const JOURNAL_TEXTS = ['happened', 'good', 'hard', 'tomorrow'];
 
 function journalHasContent(entry) {
-  return !!(entry.score || entry.video || (entry.photos || []).length || (entry.people || []).length || (entry.places || []).length ||
+  return !!(entry.score || entry.video || entry.cover || (entry.photos || []).length || (entry.people || []).length || (entry.places || []).length ||
     (entry.voices || []).length || (entry.typed || []).length || [...JOURNAL_TEXTS, 'edited', 'answer', 'quote'].some(key => (entry[key] || '').trim()));
 }
 
@@ -213,9 +213,15 @@ const JOURNAL_LOOK = {
 let journalView = 'list';
 let journalTag = null;        // { key: 'people' | 'places', value }
 
-// The picture for a day: photo 1, or else the video's still picture
+// The picture for a day: the one you chose, or photo 1, or else the video's still picture
 function journalCover(entry) {
-  return (entry.photos || [])[0] || entry.video || '';
+  return entry.cover || (entry.photos || [])[0] || entry.video || '';
+}
+
+// Where a small picture comes from: yours (photos.js fills it), or one the server found that you chose
+function journalPictureSource(entry, id) {
+  return id === entry.cover && !(entry.photos || []).includes(id)
+    ? `data-draft-thumb src="${escapeHtml(draftPhotoSrc(id))}"` : `data-photo-id="${escapeHtml(id)}"`;
 }
 
 function datedEntries(items) {
@@ -230,10 +236,10 @@ function journalRows(entries, framed = false) {
 function journalRow(entry, framed = false, autoDraft = keptDrafts().days[entry.date]) {
   const text = dayText(entry, autoDraft?.story);
   const first = [text, entry.good, entry.hard, entry.tomorrow, entry.answer].map(value => (value || '').trim()).find(Boolean) || autoDraft?.text || '';
-  const pictures = [...(entry.photos || []), ...(entry.video ? [entry.video] : [])].slice(0, framed ? 1 : 2);
+  const pictures = [...new Set([journalCover(entry), ...(entry.photos || []), entry.video].filter(Boolean))].slice(0, framed ? 1 : 2);
   const thumbs = pictures.map(id => framed
-    ? `<span class="frame tier-${scoreTier(entry.score)}"><img class="journal-thumb" data-photo-id="${escapeHtml(id)}" alt=""></span>`
-    : `<img class="thumb journal-thumb" data-photo-id="${escapeHtml(id)}" alt="">`).join('');
+    ? `<span class="frame tier-${scoreTier(entry.score)}"><img class="journal-thumb" ${journalPictureSource(entry, id)} alt=""></span>`
+    : `<img class="thumb journal-thumb" ${journalPictureSource(entry, id)} alt="">`).join('');
   return itemRow(entry, escapeHtml(first.split('\n')[0]), {
     titleHtml: escapeHtml(journalTitle(entry.date)),
     end: `${thumbs || draftThumb(autoDraft)}${scoreBadge(entry.score)}`,
@@ -669,6 +675,12 @@ function setupJournalEditor(form, editor, saveSoon) {
 
   // The day itself: drawn from the copy kept here right away, and again when the server answers
   let drawnDraft = null;
+  const drawHero = () => drawDayHero(form.querySelector('#day-hero'), draft, drawnDraft, id => {
+    draft.cover = id;
+    drawHero();
+    saveSoon();
+    showToast(DRAFT_WORDS.coverSet);
+  });
   const chipFields = [];
   const storyBox = form.querySelector('#day-story-actions');
   const text = setupDayText(form, editor, { save, redraw: () => drawDay() });   // journaltext.js
@@ -676,7 +688,7 @@ function setupJournalEditor(form, editor, saveSoon) {
     const day = draft.date || toISODate(new Date());
     drawnDraft = keptDrafts().days[day] || null;
     const story = drawnDraft?.story;
-    drawDayHero(form.querySelector('#day-hero'), draft, drawnDraft);
+    drawHero();
     text.drawText(force);
     const shown = !form.querySelector('#day-text').hidden;
     form.querySelector('#day-so-far').hidden = !(shown && hasStory(draft) && dayIsOpen(day));
@@ -796,7 +808,7 @@ function setupJournalEditor(form, editor, saveSoon) {
   const photosBox = form.querySelector('#journal-photos');
   let making = null;
   function redrawPhotos() {
-    drawDayHero(form.querySelector('#day-hero'), draft, drawnDraft);
+    drawHero();
     photosBox.innerHTML = journalPhotosHtml(draft, making);
     fillJournalPhotos(photosBox);
     fillJournalVideos(photosBox);
@@ -892,7 +904,9 @@ function setupJournalEditor(form, editor, saveSoon) {
     if (!remove) return;
     event.preventDefault();
     if (!confirm(JOURNAL_WORDS.removePhoto + '?')) return;
-    draft.photos = (draft.photos || []).filter((_, i) => i !== Number(remove.dataset.removeJournalPhoto));
+    const gone = (draft.photos || [])[Number(remove.dataset.removeJournalPhoto)];
+    draft.photos = (draft.photos || []).filter(id => id !== gone);
+    if (draft.cover === gone) draft.cover = null;
     redrawPhotos();
     saveSoon();
   });

@@ -52,6 +52,16 @@ test('a text you changed by hand, and days from before, are shown as they are', 
   assert.deepEqual(plain(j.ownLines({ ...old, rewrite: true })), [{ text: 'ישן. מאוד' }]);          // your text is still there
 });
 
+test('the main photo you chose comes first, also when the server no longer picks it', () => {
+  const { context: d } = loadApp(['journaldraft.js']);
+  const draft = { photos: ['a', 'b', 'c'], best: 'c' };
+  const order = entry => plain(d.dayPhotos(entry, draft)).map(photo => Object.entries(photo)[0].join(' '));
+  assert.deepEqual(order({}), ['found c', 'found a', 'found b']);
+  assert.deepEqual(order({ cover: 'b' }), ['found b', 'found c', 'found a']);
+  assert.deepEqual(order({ photos: ['x', 'y'], cover: 'y' }), ['own y', 'own x', 'found c', 'found a', 'found b']);
+  assert.deepEqual(order({ cover: 'z' }), ['found z', 'found c', 'found a', 'found b']);
+});
+
 test('automatic sentences from the first version are not taken for your words', () => {
   const day = { id: 'a', date: '2026-12-22', happened: 'הייתי בחיפה. רצתי. היה כיף.', auto: { where: 'הייתי בחיפה.' },
     typed: [{ id: '1', raw: 'רצתי', text: 'רצתי.' }] };
