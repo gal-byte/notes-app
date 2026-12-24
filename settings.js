@@ -49,9 +49,11 @@ async function settingsScreen() {
   ];
   if (pushIsOn) general.push(actionRow('push-test', 'phone', TEXT.notifyTest));
 
+  const [tips, journal] = await Promise.all([tipsSettingsHtml(), journalSettingsHtml()]);
   return `
     ${rowList(general)}
-    ${await journalSettingsHtml()}
+    ${tips}
+    ${journal}
     <p class="footnote">${TEXT.itemCounts(items.length, photos)} · גרסה ${APP_VERSION} · ${nativeApp() ? 'אפליקציה' : window.Capacitor ? 'אפליקציה (בלי חיבור לטלפון)' : 'דפדפן'}</p>
   `;
 }
@@ -78,6 +80,7 @@ function setupSettings() {
           if (on) await turnOnPush(); else await turnOffPush();
           status.textContent = '';
         }
+        if (box.dataset.switch === 'tips') await changeTipsSetting(on);
         if (box.dataset.switch.startsWith('journal-')) {
           await changeJournalSetting(box.dataset.switch, on);
         }
@@ -93,7 +96,7 @@ function setupSettings() {
           }
         }
         haptic();
-        if (box.dataset.switch === 'push') showScreen(true);
+        if (['push', 'tips'].includes(box.dataset.switch)) showScreen(true);
       } catch (error) {
         box.checked = !on;
         status.textContent = error.message || TEXT.syncNoServer;

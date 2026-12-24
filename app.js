@@ -531,6 +531,10 @@ async function buildScreen(page, id, extra) {
   if (page === 'meals-check') {
     return { title: CHECK_WORDS.title, html: await mealsCheckScreen(), back: '#/food' };
   }
+  // "#/tip/<id>": a question or little message from the server (tips.js)
+  if (page === 'tip') {
+    return { title: '', html: '<div id="tip-box"></div>', back: '#/home', setup: () => setupTipScreen(id) };
+  }
   if (page === 'settings') {
     return { title: TEXT.backupScreenTitle, html: await settingsScreen(), back: '#/home', setup: setupSettings };
   }
@@ -558,7 +562,7 @@ async function buildScreen(page, id, extra) {
   if (page === 'item') {
     const html = await itemScreen(id);
     if (html) return { title: '', html, back: backFor(editor.group, editor.draft),
-                       setup: setupItemScreen, actions: pinButtonHtml() };
+                       setup: () => { setupItemScreen(); showRecipeTip(); }, actions: pinButtonHtml() };
   }
   // Anything unknown (or no hash at all) → home. "#/add" focuses the box.
   // "#/add/<text>" also fills it in: text shared from another app (the phone app, see notes-apk)

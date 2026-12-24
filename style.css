@@ -805,3 +805,9 @@ a.journal-food span + span { color: var(--muted); }
   color: var(--text); background: var(--fill); border: 1px solid var(--line); border-radius: 10px; resize: vertical; }
 .claude-ask-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .claude-ask-buttons button:disabled { opacity: .5; }
+
+/* Questions and little messages (tips.js) */
+.tip-card ol { margin: 8px 0; padding-inline-start: 22px; line-height: 1.55; }
+.tip-card li { margin-bottom: 6px; }
+.tip-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.tip-buttons button:disabled { opacity: .5; }

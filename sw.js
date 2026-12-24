@@ -55,6 +55,7 @@ const APP_FILES = [
   'backup.js',
   'sync.js',
   'push.js',
+  'tips.js',
   'settings.js',
   'dashboard.js',
   'app.js',
