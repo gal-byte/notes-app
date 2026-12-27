@@ -105,6 +105,19 @@ test('a day changed by hand on the other device is shown that way here too', () 
   assert.equal(back.draft.mine, false);
 });
 
+test('a photo you take off the day stays off, yours or the server\'s, and undo has what it needs', () => {
+  const { context: d } = loadApp(['journaldraft.js']);
+  const draft = { photos: ['a', 'b', 'c'], best: 'c' };
+  const ids = entry => plain(d.dayPhotos(entry, draft)).map(photo => photo.own || photo.found);
+  const off = (entry, id) => ({ ...entry, ...plain(d.withoutPhoto(entry, id)) });
+  assert.deepEqual(ids(off({}, 'c')), ['a', 'b']);
+  assert.deepEqual(ids(off(off({}, 'c'), 'a')), ['b']);
+  assert.deepEqual(off({ cover: 'b' }, 'b'), { cover: null, hiddenPhotos: ['b'] });     // the main one, found by the server
+  assert.deepEqual(off({ photos: ['x', 'y'], cover: 'y' }, 'y'), { photos: ['x'], cover: null });
+  assert.deepEqual(off({ photos: ['x'], cover: 'b' }, 'x'), { photos: [], cover: 'b' });   // another one's choice stays
+  assert.deepEqual(off({ photos: ['x'], video: 'v' }, 'v'), { photos: ['x'], video: '' });
+});
+
 test('a new screen joins the entry that is already there: its photos, words and score stay', () => {
   const there = { id: 'a', date: '2026-12-23', photos: ['p1', 'p2'], people: ['דנה'], score: 8, mine: true, edited: 'נחמד.', typed: [{ id: 'y' }] };
   const editor = { id: null, draft: { date: '2026-12-23', photos: ['p3'], typed: [{ id: 'x' }] } };

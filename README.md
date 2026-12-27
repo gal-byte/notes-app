@@ -28,6 +28,8 @@ CSS: `style.css` (shared), then `journal.css`, then `food.css`; the order in `in
   after you add something, and once more after midnight if something came late. Opened earlier, today shows what is known "עד עכשיו".
 - **The main photo** (2026-12-23): open the photos and tap **להפוך לתמונה הראשית** (`cover` in the entry: one of yours or one the
   server found). It is also the day's picture in the list and the calendar. Until you choose: your first, else the server's pick.
+- **Taking a photo off a day** (2026-12-27): open the photos, **להסיר מהיום** on the photo, with undo. One the server found is only
+  hidden from the day (`hiddenPhotos` in the entry) and stays in the gallery.
 - **Changed by hand** (just type in the story) = yours (`mine`, `edited`): from then on new lines are only added to it. Under עוד:
   write it again, the version before, or back to the automatic one (what you wrote by hand becomes one of your lines).
 - Days before 2026-12-22 keep their own text. One that has old automatic sentences in it offers a story by button (`rewrite`), and back.

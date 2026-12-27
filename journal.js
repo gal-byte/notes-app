@@ -152,7 +152,7 @@ function scoreBadge(score) {
 const JOURNAL_TEXTS = ['happened', 'good', 'hard', 'tomorrow'];
 
 function journalHasContent(entry) {
-  return !!(entry.score || entry.video || entry.cover || (entry.photos || []).length || (entry.people || []).length || (entry.places || []).length ||
+  return !!(entry.score || entry.video || entry.cover || (entry.photos || []).length || (entry.hiddenPhotos || []).length || (entry.people || []).length || (entry.places || []).length ||
     (entry.voices || []).length || (entry.typed || []).length || [...JOURNAL_TEXTS, 'edited', 'answer', 'quote'].some(key => (entry[key] || '').trim()));
 }
 
@@ -243,7 +243,7 @@ function journalRow(entry, framed = false, autoDraft = keptDrafts().days[entry.d
     : `<img class="thumb journal-thumb" ${journalPictureSource(entry, id)} alt="">`).join('');
   return itemRow(entry, escapeHtml(first.split('\n')[0]), {
     titleHtml: escapeHtml(journalTitle(entry.date)),
-    end: `${thumbs || draftThumb(autoDraft)}${scoreBadge(entry.score)}`,
+    end: `${thumbs || draftThumb(autoDraft, dayPhotos(entry, autoDraft)[0]?.found || null)}${scoreBadge(entry.score)}`,
   });
 }
 
@@ -688,6 +688,12 @@ function setupJournalEditor(form, editor, saveSoon) {
     drawHero();
     saveSoon();
     showToast(DRAFT_WORDS.coverSet);
+  }, id => {
+    const changes = withoutPhoto(draft, id);
+    const before = Object.fromEntries(Object.keys(changes).map(key => [key, draft[key] ?? (key === 'hiddenPhotos' ? [] : null)]));
+    const put = values => { Object.assign(draft, values); redrawPhotos(); saveSoon(); };
+    put(changes);
+    showToast(DRAFT_WORDS.removed, { ms: 8000, action: TEXT.undo, onAction: () => { if (form.isConnected) put(before); } });
   });
   // The quote is only a small button until it's wanted
   form.querySelector('#day-quote-open').addEventListener('click', event => {

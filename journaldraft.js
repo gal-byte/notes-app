@@ -14,6 +14,8 @@ const DRAFT_WORDS = {
   makeCover: 'להפוך לתמונה הראשית',
   isCover: 'התמונה הראשית',
   coverSet: 'זאת התמונה הראשית של היום',
+  remove: 'להסיר מהיום',
+  removed: 'הוסר מהיום',
   route: 'המסלול של היום',
 };
 const DRAFT_DAYS = 60;          // how many days back the list asks for, and how many "עוד ימים" adds
@@ -107,9 +109,10 @@ function dayDetailsHtml(entry, draft) {
 // ---------- The day's photos: yours and the ones the server found ----------
 
 // The best one first: the one you chose ("cover"), else your first photo, else the server's pick
+// One of the server's that you took off the day (hiddenPhotos) stays off; it's still in your gallery.
 function dayPhotos(entry, draft) {
   const own = (entry.photos || []).map(id => ({ own: id }));
-  const found = [...(draft?.photos || [])].sort((a, b) => (b === draft.best) - (a === draft.best)).map(id => ({ found: id }));
+  const found = (draft?.photos || []).filter(id => !(entry.hiddenPhotos || []).includes(id)).sort((a, b) => (b === draft.best) - (a === draft.best)).map(id => ({ found: id }));
   const all = [...own, ...found];
   if (!entry.cover) return all;
   const chosen = photo => (photo.own || photo.found) === entry.cover;
@@ -123,9 +126,19 @@ async function fillDayPhoto(img, photo) {
   else img.dispatchEvent(new Event('error'));
 }
 
+// Take a photo or the video off the day. Returns what changes in the entry.
+function withoutPhoto(entry, id) {
+  if (id === entry.video) return { video: '' };
+  const own = (entry.photos || []).includes(id);
+  return {
+    ...(own ? { photos: entry.photos.filter(other => other !== id) } : { hiddenPhotos: [...new Set([...(entry.hiddenPhotos || []), id])] }),
+    ...(entry.cover === id ? { cover: null } : {}),
+  };
+}
+
 // One large picture; the rest open from it. A photo that's gone leaves no empty space.
-// onCover(id): another photo was chosen as the main one
-function drawDayHero(box, entry, draft, onCover) {
+// onCover(id): another photo was chosen as the main one. onRemove(id): this one was taken off the day
+function drawDayHero(box, entry, draft, onCover, onRemove) {
   const photos = dayPhotos(entry, draft);
   const now = JSON.stringify([photos, entry.video]);
   if (box.dataset.now === now) return;
@@ -145,18 +158,19 @@ function drawDayHero(box, entry, draft, onCover) {
     box.replaceChildren();
     delete box.dataset.now;
   });
-  box.querySelector('button').addEventListener('click', () => openDayPhotos(photos, entry.video, onCover));
+  box.querySelector('button').addEventListener('click', () => openDayPhotos(photos, entry.video, onCover, onRemove));
   fillDayPhoto(img, photos[0]);
 }
 
 // All of them, across the screen, the main one first; swipe between them, tap or go back to close
-function openDayPhotos(photos, video, onCover) {
+function openDayPhotos(photos, video, onCover, onRemove) {
+  const removeButton = id => `<button type="button" class="day-remove" data-remove="${escapeHtml(id)}">${icon('trash')}${DRAFT_WORDS.remove}</button>`;
   const view = document.createElement('dialog');
   view.className = 'day-viewer';
   view.innerHTML = `<div>${photos.map((photo, i) => `<figure><img alt="">${photos.length < 2 ? '' : i
       ? `<button type="button" class="day-cover" data-cover="${escapeHtml(photo.own || photo.found)}">${icon('star')}${DRAFT_WORDS.makeCover}</button>`
-      : `<span class="day-cover">${icon('check')}${DRAFT_WORDS.isCover}</span>`}</figure>`).join('')}${
-    video ? `<figure><video data-video-id="${escapeHtml(video)}" controls playsinline preload="metadata"></video></figure>` : ''}</div>
+      : `<span class="day-cover">${icon('check')}${DRAFT_WORDS.isCover}</span>`}${removeButton(photo.own || photo.found)}</figure>`).join('')}${
+    video ? `<figure><video data-video-id="${escapeHtml(video)}" controls playsinline preload="metadata"></video>${removeButton(video)}</figure>` : ''}</div>
     <button type="button" aria-label="${DRAFT_WORDS.close}">${icon('x')}</button>`;
   document.body.append(view);
   view.querySelectorAll('img').forEach((img, i) => {
@@ -170,8 +184,10 @@ function openDayPhotos(photos, video, onCover) {
   view.addEventListener('click', event => {
     if (event.target.closest('video')) return;
     const cover = event.target.closest('[data-cover]')?.dataset.cover;
+    const gone = event.target.closest('[data-remove]')?.dataset.remove;
     close();
     if (cover) onCover(cover);
+    if (gone) onRemove(gone);
   });
   view.showModal();
 }
@@ -192,7 +208,7 @@ function hideMissingDraftPhotos(box) {
   }, true);
 }
 
-function draftThumb(draft, id = draft?.best || draft?.photos?.[0]) {
+function draftThumb(draft, id = dayPhotos({}, draft)[0]?.found) {
   return id ? `<img class="thumb journal-thumb" data-draft-thumb src="${escapeHtml(draftPhotoSrc(id))}" loading="lazy" alt="">` : '';
 }
 

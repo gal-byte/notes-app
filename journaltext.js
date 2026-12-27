@@ -135,7 +135,7 @@ function joinStoredDay(editor, stored, form) {
   const saved = editor.saved || {};
   const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
   // Which text, photos and main photo the day shows: the other device's choice, unless it was changed here
-  for (const key of ['mine', 'rewrite', 'editedFrom', 'photos', 'cover']) {
+  for (const key of ['mine', 'rewrite', 'editedFrom', 'photos', 'cover', 'hiddenPhotos']) {
     if (same(stored[key], saved[key]) || !same(draft[key], saved[key])) continue;
     draft[key] = stored[key];
     saved[key] = stored[key];
