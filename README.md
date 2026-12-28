@@ -57,6 +57,7 @@ the screen width. The zoom is kept on the device (localStorage `recipeTableZoom`
 - The note **🛒 רשימת קניות** (לא ממוין, written by Claude) shows its lines as checkboxes. Ticking moves an
   item to the bottom as "✓ חלב" in the text; the server's `shopping_list` ignores ✓ lines and drops them on
   its next change. The plain text is under "עריכת הרשימה".
+  A line ending in "@shop" ("חימר @דרור") is shown under a heading with that shop (2026-12-28).
 
 ## Food hub (2026-11-25, `food.js`, `#/food`)
 - Home shows one **אוכל** row (where מתכונים was) instead of separate מתכונים and ארוחות rows. Inside: today's

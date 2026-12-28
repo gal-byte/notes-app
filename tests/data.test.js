@@ -189,3 +189,16 @@ test('every file index.html loads is in the offline copy (sw.js), and exists', (
   assert.deepEqual(used.filter(file => !saved.includes(file)), []);
   assert.deepEqual(saved.filter(file => !fs.existsSync(path.join(ROOT, file))), []);
 });
+
+// ---------- The shopping list: items by shop (food.js) ----------
+
+test('shopping list: items with @shop sit under that shop, the rest first, ticked ones last', () => {
+  const { context: f } = loadApp(['food.js'], { escapeHtml: s => s });
+  assert.deepEqual(plain(f.splitShop('חימר @הום סנטר')), { name: 'חימר', shop: 'הום סנטר' });
+  assert.deepEqual(plain(f.splitShop('חלב (עד 10 ₪)')), { name: 'חלב (עד 10 ₪)', shop: '' });
+  const html = f.shopListInner('חימר @דרור\nחלב\n✓ דבק @דרור\nחוט @הום סנטר\nמכחול @דרור');
+  const order = [...html.matchAll(/data-shop-line="(\d)"/g)].map(m => Number(m[1]));
+  assert.deepEqual(order, [1, 0, 4, 3, 2]);              // each box still points at its own line
+  assert.equal(html.split('shop-name').length - 1, 2);
+  assert.ok(!html.includes('@'));
+});

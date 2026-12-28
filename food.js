@@ -11,6 +11,7 @@
 // Shopping list: the note "🛒 רשימת קניות" (written by Claude, one item
 // per line) shows its lines as checkboxes. A ticked item moves to the
 // bottom as "✓ חלב"; the server ignores those lines (food.py lines_of).
+// "חימר @דרור" = buy it at דרור: shown under a heading with that shop.
 // ============================================================
 
 const MEALS_GROUP_NAME = 'ארוחות';
@@ -241,18 +242,32 @@ function shopLines(text) {
   return (text || '').split('\n').map(line => line.trim()).filter(Boolean);
 }
 
+// "חימר @הום סנטר" → { name: 'חימר', shop: 'הום סנטר' }; no @ at the end → shop ''
+function splitShop(line) {
+  const match = line.match(/^(.*\S)\s+@\s*([^@]+)$/);
+  return match ? { name: match[1], shop: match[2].trim() } : { name: line, shop: '' };
+}
+
 function shopListInner(text) {
   const lines = shopLines(text);
   if (!lines.length) return `<p class="todo-heading">${FOOD_WORDS.emptyList}</p>`;
   const row = (line, index) => {
     const done = line.startsWith('✓');
-    const label = done ? line.replace(/^✓\s*/, '') : line;
+    const label = splitShop(line.replace(/^✓\s*/, '')).name;
     return `<label class="shop-item${done ? ' done' : ''}"><input type="checkbox" data-shop-line="${index}"${done ? ' checked' : ''}>
       <span dir="auto">${escapeHtml(label)}</span></label>`;
   };
-  // Open items first, ticked ones at the bottom (the text keeps that order too)
+  // Open items first (no shop, then shop by shop), ticked ones at the bottom
   const rows = lines.map((line, index) => ({ line, index }));
-  return rows.filter(r => !r.line.startsWith('✓')).map(r => row(r.line, r.index)).join('') +
+  const shops = new Map([['', []]]);
+  for (const r of rows.filter(r => !r.line.startsWith('✓'))) {
+    const { shop } = splitShop(r.line);
+    if (!shops.has(shop)) shops.set(shop, []);
+    shops.get(shop).push(r);
+  }
+  return [...shops].map(([shop, open]) =>
+    (shop ? `<h3 class="shop-name" dir="auto">${escapeHtml(shop)}<span>${open.length}</span></h3>` : '') +
+    open.map(r => row(r.line, r.index)).join('')).join('') +
          rows.filter(r => r.line.startsWith('✓')).map(r => row(r.line, r.index)).join('');
 }
 
