@@ -359,6 +359,38 @@ function setupHome() {
 // group, what you type goes into that group.
 // ============================================================
 
+// What's typed (or shared) but not added yet, one per box: { text, group }. It waits here when you go to
+// another screen or Android closes the app.
+const addDraftKey = fixedGroup => `addDraft:${fixedGroup || 'home'}`;
+function addDraft(fixedGroup) {
+  try { return JSON.parse(localStorage.getItem(addDraftKey(fixedGroup))) || { text: '' }; } catch { return { text: '' }; }
+}
+function keepAddDraft(fixedGroup, text, group) {
+  try {
+    if (text.trim()) localStorage.setItem(addDraftKey(fixedGroup), JSON.stringify({ text, group }));
+    else localStorage.removeItem(addDraftKey(fixedGroup));
+  } catch { /* not important */ }
+}
+
+// Something shared from another app goes into the box. If another one still waits there, it's saved first.
+async function fillSharedText(box, shared) {
+  const waiting = addDraft('');
+  box.value = shared;
+  box.dispatchEvent(new Event('input', { bubbles: true }));
+  if (!waiting.text.trim() || waiting.text.trim() === shared.trim()) return;
+  const { group, fields } = analyzeQuickAdd(waiting.text, waiting.group);
+  try {
+    await addItem(group, fields);
+    showScreen(true);
+    showToast(TEXT.savedIn(findGroup(group)));
+  } catch (error) {
+    console.error(error);
+    box.value = `${waiting.text}\n${box.value}`;
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    showToast(TEXT.saveFailed);
+  }
+}
+
 function setupAddBar(fixedGroup) {
   const bar = document.getElementById('addbar');
   const textBox = document.getElementById('quick-text');
@@ -367,13 +399,16 @@ function setupAddBar(fixedGroup) {
 
   bar.hidden = false;
   document.body.classList.add('with-addbar');
-  textBox.value = '';
+  const draft = addDraft(fixedGroup);
+  textBox.value = draft.text;
   textBox.placeholder = fixedGroup ? TEXT.addPlaceholderIn(findGroup(fixedGroup).name) : TEXT.addPlaceholder;
   picker.innerHTML = GROUPS.map(group =>
     `<button type="button" class="chip" data-group="${group.id}">${groupTitle(group)}</button>`).join('');
-  let chosenGroup = fixedGroup || null;
+  let chosenGroup = fixedGroup || (draft.group && groupExists(draft.group) ? draft.group : null);
+  let adding = false;
 
   function updateGuess() {
+    keepAddDraft(fixedGroup, textBox.value, chosenGroup);
     textBox.style.height = 'auto';
     textBox.style.height = textBox.scrollHeight + 'px';
     bar.classList.toggle('has-text', !!textBox.value.trim());
@@ -422,13 +457,23 @@ function setupAddBar(fixedGroup) {
 
   bar.onsubmit = async event => {
     event.preventDefault();
-    if (!textBox.value.trim()) return;
-    const { group, fields } = analyzeQuickAdd(textBox.value, chosenGroup);
-    textBox.value = '';
-    chosenGroup = fixedGroup || null;
-    updateGuess();
-
-    const item = await addItem(group, fields);
+    if (adding || !textBox.value.trim()) return;
+    const typed = textBox.value;
+    const { group, fields } = analyzeQuickAdd(typed, chosenGroup);
+    let item;
+    adding = true;
+    try {
+      item = await addItem(group, fields);
+    } catch (error) {   // the text stays in the box
+      console.error(error);
+      showToast(TEXT.saveFailed);
+      return;
+    } finally { adding = false; }
+    if (textBox.value === typed) {   // cleared only once it's saved
+      textBox.value = '';
+      chosenGroup = fixedGroup || null;
+      updateGuess();
+    }
     haptic();
     showScreen(true);
     showToast(TEXT.savedIn(findGroup(group)), {
@@ -576,8 +621,9 @@ async function buildScreen(page, id, extra) {
       if (page !== 'add') return;
       const box = document.getElementById('quick-text');
       if (id) {
-        try { box.value = decodeURIComponent(id); } catch { box.value = id; }
-        box.dispatchEvent(new Event('input', { bubbles: true }));
+        let shared = id;
+        try { shared = decodeURIComponent(id); } catch { /* as it is */ }
+        fillSharedText(box, shared);
         quietAddress('#/add');   // so going back doesn't add it twice
       }
       box.focus();

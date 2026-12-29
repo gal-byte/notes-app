@@ -14,6 +14,8 @@ Plain HTML, CSS and JavaScript. Notes are kept on each device and synced through
 ## Notes without a title (2026-12-29)
 A new note used to be saved only once it had a title; text without one was silently dropped. Now its first line becomes the title
 (and follows it until you write your own). A failed save shows a message and no longer blocks the next ones (`editor.js`).
+The add box keeps text that wasn't added yet (`addDraft:` in localStorage, one per box) when you change screens or the app closes; it used to be wiped.
+A link shared from another app only fills the box; if an earlier one still waits there, that one is saved first instead of being replaced.
 
 ## Tests (2026-12-22, `tests/`)
 `node --test tests/*.test.js` (Node only, nothing to install): merging and syncing notes, the journal day's text (nothing you wrote is lost or moved), a Creami
