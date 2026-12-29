@@ -218,6 +218,13 @@ function moviesList(items, lists = MOVIE_LISTS) {
 const REEL_TYPES = {
   recipe: 'מתכון', place: 'מקום', tip: 'טיפ', product: 'מוצר', funny: 'מצחיק', music: 'מוזיקה', news: 'חדשות', other: 'אחר',
 };
+// What a reel is about: a tile each on the רילס screen (the same keys as REEL_TOPICS in notify's connector.py)
+const REEL_TOPICS = {
+  ai: ['AI', 'sparkle', 'violet'], food: ['אוכל', 'utensils', 'amber'], tech: ['טכנולוגיה', 'phone', 'sky'],
+  design: ['ציור ועיצוב', 'palette', 'pink'], watch: ['לראות', 'film', 'rose'], music: ['מוזיקה', 'music', 'indigo'],
+  places: ['מקומות', 'pin', 'green'], sport: ['ספורט', 'dumbbell', 'teal'], shopping: ['קניות', 'cart', 'orange'],
+  funny: ['מצחיק', 'star', 'amber'], other: ['אחר', 'folder', 'slate'],
+};
 const REEL_WORDS = {
   new: 'בהכנה', working: 'בהכנה', ready: 'בהכנה', failed: 'לא נפתח',
   failedLong: 'לא הצלחתי לפתוח את הסרטון', open: 'לסרטון', retry: 'לנסות שוב', transcript: 'תמלול',
@@ -246,10 +253,42 @@ function reelPoints(summary) {
 const REEL_DONE_TAG = 'טופל';
 const reelFinished = item => parseTags(item.tags).includes(REEL_DONE_TAG);
 
-function reelsList(items) {
+// Open, summarized reels by topic, biggest first. A topic with a single reel waits under "other", which is last.
+function reelTopics(items) {
+  const byTopic = {};
+  for (const item of items) {
+    if (reelFinished(item) || (item.reelStatus || 'done') !== 'done') continue;
+    const topic = Object.hasOwn(REEL_TOPICS, item.reelTopic) ? item.reelTopic : 'other';
+    (byTopic[topic] ||= []).push(item);
+  }
+  const other = byTopic.other || [];
+  const topics = Object.entries(byTopic).filter(([topic, reels]) => {
+    if (topic === 'other') return false;
+    if (reels.length > 1) return true;
+    other.push(...reels);
+    return false;
+  }).sort((a, b) => b[1].length - a[1].length);
+  // (in the order of the list they came from)
+  return other.length ? [...topics, ['other', items.filter(item => other.includes(item))]] : topics;
+}
+
+// רילס: what's still being read, a tile per topic, and the finished ones folded away. With a topic: its reels
+function reelsList(items, topic) {
+  if (topic) {
+    // (a topic's own page keeps its last reel, though the tiles already count it under "other")
+    const reels = topic === 'other' ? Object.fromEntries(reelTopics(items)).other || []
+      : items.filter(item => item.reelTopic === topic && !reelFinished(item) && (item.reelStatus || 'done') === 'done');
+    return reels.length ? reelRows(reels) : `<p class="filter-empty">${TEXT.nothingHere}</p>`;
+  }
   const done = items.filter(reelFinished);
-  const open = items.filter(item => !done.includes(item));
-  return reelRows(open) +
+  const waiting = items.filter(item => !done.includes(item) && (item.reelStatus || 'done') !== 'done');
+  const tiles = reelTopics(items).map(([key, reels]) => {
+    const [name, iconName, tint] = REEL_TOPICS[key];
+    return `<a class="reel-tile t-${tint}" href="#/group/reels/${key}">${icon(iconName)}
+      <span><span class="reel-tile-name">${name}</span><span class="reel-tile-count">${reels.length}</span></span></a>`;
+  });
+  return (waiting.length ? reelRows(waiting) : '') +
+    (tiles.length ? `<div class="reel-tiles">${tiles.join('')}</div>` : '') +
     (done.length ? `<details class="todo-done"><summary>${REEL_WORDS.finished(done.length)}</summary>${reelRows(done)}</details>` : '');
 }
 

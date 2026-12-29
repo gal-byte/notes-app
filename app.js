@@ -277,6 +277,7 @@ async function homeScreen() {
     ${weekStripHtml(reminders)}
     <div id="week-list">${weekDayListHtml(reminders)}</div>`;
 
+  if (counts.reels) counts.reels = (await getItemsInGroup('reels')).filter(item => !reelFinished(item)).length;
   // Recipes and meals sit together under one "אוכל" row (food.js), where recipes used to be
   counts.food = (counts.recipes || 0) + (counts[mealsGroup()?.id] || 0);
   // Not on home (2026-12-22): ציטוטים is a tab in the journal, סדרות a tab in סרטים (watchTabsHtml in media.js),
@@ -551,6 +552,10 @@ async function buildScreen(page, id, extra) {
   }
   if (page === 'group' && groupExists(id)) {
     const group = findGroup(id);
+    // "#/group/reels/ai": the reels of one topic (media.js)
+    if (id === 'reels' && Object.hasOwn(REEL_TOPICS, extra || '')) {
+      return { title: REEL_TOPICS[extra][0], html: await groupScreen(group, extra), back: '#/group/reels', addTo: id };
+    }
     return { title: group.name, html: watchTabsHtml(group.id) + await groupScreen(group), back: isFoodHubGroup(group.id) ? '#/food' : '#/home', addTo: group.id,
              setup: group.id === 'journal' ? setupJournalScreen : undefined,
              actions: group.custom ? headerLink(`#/group-settings/${group.id}`, 'pencil', TEXT.editGroupButton) : '' };

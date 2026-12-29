@@ -364,7 +364,7 @@ function claudeTodoList(items) {
     (done.length ? `<details class="todo-done"><summary>${TODO_WORDS.done(done.length)}</summary>${rowList(done.map(row))}</details>` : '');
 }
 
-async function groupScreen(group) {
+async function groupScreen(group, part) {
   let items = await getItemsInGroup(group.id);
   // Creami recipes have their own page in the food hub (creami.js)
   if (group.id === 'recipes') items = items.filter(item => !isCreamiRecipe('recipes', item));
@@ -387,7 +387,7 @@ async function groupScreen(group) {
     reminders: remindersList, songs: songsList,
     movies: items => moviesList(items, MOVIE_LISTS),
     shows: items => moviesList(items, SHOW_LISTS),
-    gifts: giftsList, reels: reelsList,
+    gifts: giftsList, reels: items => reelsList(items, part),
     recipes: items => plainList(items, true),
   };
   const draw = lists[group.id] || (isClaudeGroup(group) ? claudeTodoList
@@ -397,7 +397,7 @@ async function groupScreen(group) {
   const how = sortFor(group.id);
   rowDateKey = how === 'created' ? 'createdAt' : 'updatedAt';
   try {
-    return (items.length > 1 ? sortButtonHtml(group.id, how) : '') + draw(sortItems(items, how));
+    return (items.length > 1 && (group.id !== 'reels' || part) ? sortButtonHtml(group.id, how) : '') + draw(sortItems(items, how));
   } finally {
     rowDateKey = null;
   }
