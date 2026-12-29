@@ -109,6 +109,7 @@ const TEXT = {
   timeHint: '—',
   moveToGroup: 'קבוצה',
   deleteItem: 'מחיקה',
+  saveFailed: 'השמירה נכשלה. העתק את הטקסט לפני שיוצאים',
   share: 'שיתוף',
   recipeFromLink: 'מתכון מקישור',
   copied: 'הועתק',

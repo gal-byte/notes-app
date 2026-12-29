@@ -30,6 +30,19 @@ function newItemScreen(groupId, startDate) {
   return editorHtml();
 }
 
+// A note written without a title is called by its first line, so it isn't lost.
+// '' when there is nothing in it at all.
+const UNTITLED_MAX = 40;
+function titleFromContent(group, draft) {
+  for (const field of fieldsFor(group).filter(f => f.type === 'textarea')) {
+    const line = String(draft[field.key] || '').split('\n').map(l => l.replace(/^[\s\-*•☐✓]+/, '').trim()).find(Boolean);
+    if (!line) continue;
+    return line.length > UNTITLED_MAX ? line.slice(0, UNTITLED_MAX).trimEnd() + '…' : line;
+  }
+  const now = new Date();
+  return draft.photo ? `תמונה ${now.getDate()}.${now.getMonth() + 1}` : '';
+}
+
 function fieldHtml(field, value) {
   const key = `data-key="${field.key}"`;
   const name = `<span class="prop-name">${field.label}</span>`;
@@ -355,7 +368,18 @@ function setupItemScreen() {
         const titleBox = form.querySelector('.title-input');
         if (titleBox && !titleBox.value.trim()) titleBox.value = draft.title;
       }
-      if (!(draft.title || '').trim()) return;  // don't create an item without a title
+    }
+    // No title typed: the first line is the title, and follows it until you write your own
+    if (editor.group !== 'journal' && (editor.autoTitle ? draft.title === editor.autoTitle : !editor.id && !(draft.title || '').trim())) {
+      const auto = titleFromContent(editor.group, draft);
+      if (auto && auto !== draft.title) {
+        draft.title = editor.autoTitle = auto;
+        const titleBox = form.querySelector('.title-input');
+        if (titleBox) { titleBox.value = auto; autoGrow(titleBox); }
+      }
+    }
+    if (!editor.id) {
+      if (!(draft.title || '').trim()) return;  // nothing written: no item
       const created = await addItem(editor.group, draft);
       editor.id = created.id;
       editor.saved = { ...created };
@@ -380,7 +404,8 @@ function setupItemScreen() {
   function saveNow() {
     clearTimeout(timer);
     timer = null;
-    saving = saving.then(save);
+    saving = saving.catch(() => {}).then(save);   // one failed save must not stop the next ones
+    saving.catch(error => { console.error(error); showToast(TEXT.saveFailed); });
     return saving;
   }
 

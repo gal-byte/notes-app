@@ -202,3 +202,15 @@ test('shopping list: items with @shop sit under that shop, the rest first, ticke
   assert.equal(html.split('shop-name').length - 1, 2);
   assert.ok(!html.includes('@'));
 });
+
+// ---------- A note without a title is still saved (editor.js) ----------
+
+test('a note without a title is called by its first line; an empty one has no name', () => {
+  const { context: e } = loadApp(['editor.js'], {
+    fieldsFor: () => [{ key: 'title', type: 'title' }, { key: 'text', type: 'textarea' }],
+  });
+  assert.equal(e.titleFromContent('inbox', { text: '\n  - רעיון ראשון\nעוד אחד' }), 'רעיון ראשון');
+  assert.equal(e.titleFromContent('inbox', { text: ' \n' }), '');
+  assert.equal(e.titleFromContent('inbox', {}), '');
+  assert.ok(e.titleFromContent('inbox', { text: 'א'.repeat(100) }).length <= 41);
+});

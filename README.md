@@ -11,6 +11,10 @@ Plain HTML, CSS and JavaScript. Notes are kept on each device and synced through
   "תזכיר בעוד שעה". Turn them on once per device in הגדרות וגיבוי. ntfy is only the fallback.
 - Testing: set `localStorage.testServer` to a test sync server so tests don't touch real notes.
 
+## Notes without a title (2026-12-29)
+A new note used to be saved only once it had a title; text without one was silently dropped. Now its first line becomes the title
+(and follows it until you write your own). A failed save shows a message and no longer blocks the next ones (`editor.js`).
+
 ## Tests (2026-12-22, `tests/`)
 `node --test tests/*.test.js` (Node only, nothing to install): merging and syncing notes, the journal day's text (nothing you wrote is lost or moved), a Creami
 pint's numbers, quick add, and that every file in `index.html` is in the offline copy. Made-up notes, no network.
