@@ -148,7 +148,7 @@ Not on home: סדרות (a tab at the top of סרטים; still its own group, th
 
 ## Studio (2026-12-31, `studio.js`, `#/studio`, `#/project/<id>`, `#/findings`)
 Making projects as pixel pictures on shelves (the more color, the further along), and a cassette that opens a search over what
-was learned. A tap on a project opens its page: photo, stage, next step, your words, what was learned there. Things that were tried look warm, things only read or guessed are quiet. Read only, from notify's `GET /shelf`
+was learned. A tap on a project opens its page: photo, stage and one short next step, nothing else (the notes are Claude's). Things that were tried look warm, things only read or guessed are quiet. Read only, from notify's `GET /shelf`
 (tailnet only), which gets it from the PC; see notify's `docs/health.md`. The last copy stays on the phone (`localStorage.shelf`).
 **This repo is public: project names, pictures and findings never go in it.** A project without a picture is a closed box.
 

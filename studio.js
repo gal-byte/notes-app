@@ -20,9 +20,6 @@ const STUDIO_WORDS = {
   gone: 'הפרויקט הזה כבר לא על המדף',
   need: 'צריך ממך',
   next: 'הצעד הבא',
-  wants: 'במילים שלך',
-  where: 'איפה זה עומד',
-  learned: 'מה גילינו כאן',
   search: 'דבק, קרטון, אור…',
   noFindings: 'עוד לא גילינו כלום על זה',
   how: { tried: 'ניסיתי', shop: 'החנות אישרה', claude: 'קלוד ניסה', read: 'קלוד קרא', guess: 'קלוד חושב, עוד לא ניסינו' },
@@ -116,6 +113,7 @@ function setupStudio() {
 }
 
 // ---------- One project ----------
+// Only what's for Gal: the picture, the stage, one short next step. The notes themselves are Claude's and stay out.
 
 const STAGE_STEPS = ['idea', 'claude', 'ready', 'working', 'done'];
 
@@ -125,8 +123,6 @@ function projectHtml(shelf, id) {
   if (!item) return `<p class="day-empty">${STUDIO_WORDS.gone}</p>`;
   const photo = item.photo;
   const step = STAGE_STEPS.indexOf(item.stage);
-  const learned = shelf.findings.filter(f => !f.fixed && item.id === item.thing && (f.source || '').includes(item.thing));
-  const text = (title, value) => value ? `<h2 class="label">${title}</h2><p class="project-text" dir="auto">${escapeHtml(value)}</p>` : '';
   return `
     <div class="project-picture${photo ? '' : ' pixel'}">${photo
       ? `<img src="data:image/${photo.type === 'gif' ? 'gif' : 'jpeg'};base64,${escapeHtml(photo.data)}" class="${photo.type === 'gif' ? 'pixel-art' : ''}" width="${Number(photo.w)}" height="${Number(photo.h)}" alt="">`
@@ -139,10 +135,7 @@ function projectHtml(shelf, id) {
       <div class="finding tried project-next">
         <b>${item.need ? `${STUDIO_WORDS.need}: ${escapeHtml(item.need)}` : STUDIO_WORDS.next}</b>
         ${item.next ? `<p dir="auto">${escapeHtml(item.next)}</p>` : ''}
-      </div>` : ''}
-    ${text(STUDIO_WORDS.wants, item.wants)}
-    ${learned.length ? `<h2 class="label">${STUDIO_WORDS.learned}</h2><ul class="findings">${learned.map(f => findingHtml(f, [])).join('')}</ul>` : ''}
-    ${text(STUDIO_WORDS.where, item.where)}`;
+      </div>` : ''}`;
 }
 
 function projectScreen(id) {

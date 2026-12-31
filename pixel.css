@@ -86,4 +86,3 @@ input:focus-visible,textarea:focus-visible{outline:none}
 .project-picture img{display:block;width:100%;height:auto;max-height:56vh;object-fit:contain}.project-picture img.pixel-art,.project-picture.pixel img{image-rendering:pixelated}.project-picture.pixel{display:flex;justify-content:center;padding-top:24px;background:none}.project-picture.pixel img{width:auto}
 .project-stage{display:flex;align-items:center;gap:14px;padding:16px var(--side) 12px;font:700 24px/1 Handjet,Assistant;color:var(--m)}.project-steps{display:flex;gap:5px}.project-steps i{width:25px;height:15px;background:#4a372a}.project-steps i.on{background:var(--o)}
 .project-next{margin:0 14px 6px}.project-next p{font-size:19px!important}
-.project-text{margin:0;padding:0 var(--side);white-space:pre-line;overflow-wrap:anywhere;font-size:17px;line-height:1.4;color:var(--muted)}#project .label{margin-top:20px}
