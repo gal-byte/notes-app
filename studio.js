@@ -1,6 +1,6 @@
 // ============================================================
 // STUDIO (#/studio): the making projects, standing on shelves as pixel
-// pictures, and FINDINGS (#/findings): a search over what was learned.
+// pictures, one project's page (#/project/<id>), and FINDINGS (#/findings): a search over what was learned.
 //
 // Both come from notify's GET /shelf (shelf.py), which gets them from the PC.
 // Nothing about the projects is in this repo: names, pictures and findings
@@ -17,6 +17,12 @@ const STUDIO_WORDS = {
   updated: when => `עודכן ${when}`,
   empty: 'המדף ריק',
   stages: { idea: 'רעיון', claude: 'קלוד על זה', ready: 'מוכן להתחלה', working: 'בעבודה', resting: 'נח', done: 'גמור' },
+  gone: 'הפרויקט הזה כבר לא על המדף',
+  need: 'צריך ממך',
+  next: 'הצעד הבא',
+  wants: 'במילים שלך',
+  where: 'איפה זה עומד',
+  learned: 'מה גילינו כאן',
   search: 'דבק, קרטון, אור…',
   noFindings: 'עוד לא גילינו כלום על זה',
   how: { tried: 'ניסיתי', shop: 'החנות אישרה', claude: 'קלוד ניסה', read: 'קלוד קרא', guess: 'קלוד חושב, עוד לא ניסינו' },
@@ -56,14 +62,18 @@ function studioHomeRow() {
     </a>`;
 }
 
-function shelfItemHtml(item) {
+function pixelPicture(item, size) {
   const pic = item.pic ? { src: `data:image/png;base64,${item.pic.png}`, w: item.pic.w, h: item.pic.h } : SHELF_BOX;
+  return `<img src="${escapeHtml(pic.src)}" alt="" style="width:${pic.w * size}px;height:${pic.h * size}px">`;
+}
+
+function shelfItemHtml(item) {
   return `
-    <li class="shelf-item">
-      <img src="${escapeHtml(pic.src)}" alt="" style="width:${pic.w * SHELF_PIXEL}px;height:${pic.h * SHELF_PIXEL}px">
+    <li><a class="shelf-item" href="#/project/${encodeURIComponent(item.id || item.thing)}">
+      ${pixelPicture(item, SHELF_PIXEL)}
       <b dir="auto">${escapeHtml(item.name)}</b>
       <small class="${item.need ? 'need' : ''}">${escapeHtml(item.need || STUDIO_WORDS.stages[item.stage] || '')}</small>
-    </li>`;
+    </a></li>`;
 }
 
 // One thing Gal tried, another one every day, on the cassette's label
@@ -91,16 +101,62 @@ function studioHtml(shelf, offline) {
 }
 
 function studioScreen() {
-  return `<div id="studio"><p class="day-empty">${STUDIO_WORDS.loading}</p></div>`;
+  // Drawn at once from the copy on the phone, so going back lands where you were (restoreScroll in app.js)
+  const saved = savedShelf();
+  return `<div id="studio">${saved ? studioHtml(saved, false) : `<p class="day-empty">${STUDIO_WORDS.loading}</p>`}</div>`;
 }
 
 function setupStudio() {
   const box = document.getElementById('studio');
-  let shown = '';
+  let shown = savedShelf() ? studioHtml(savedShelf(), false) : '';
   loadShelf((shelf, offline) => {
     const html = studioHtml(shelf, offline);
     if (html !== shown && box.isConnected) box.innerHTML = shown = html;
   });
+}
+
+// ---------- One project ----------
+
+const STAGE_STEPS = ['idea', 'claude', 'ready', 'working', 'done'];
+
+function projectHtml(shelf, id) {
+  if (!shelf) return `<p class="dash-summary bad">${STUDIO_WORDS.offline}</p>`;
+  const item = shelf.items.find(one => (one.id || one.thing) === id);
+  if (!item) return `<p class="day-empty">${STUDIO_WORDS.gone}</p>`;
+  const photo = item.photo;
+  const step = STAGE_STEPS.indexOf(item.stage);
+  const learned = shelf.findings.filter(f => !f.fixed && item.id === item.thing && (f.source || '').includes(item.thing));
+  const text = (title, value) => value ? `<h2 class="label">${title}</h2><p class="project-text" dir="auto">${escapeHtml(value)}</p>` : '';
+  return `
+    <div class="project-picture${photo ? '' : ' pixel'}">${photo
+      ? `<img src="data:image/${photo.type === 'gif' ? 'gif' : 'jpeg'};base64,${escapeHtml(photo.data)}" class="${photo.type === 'gif' ? 'pixel-art' : ''}" width="${Number(photo.w)}" height="${Number(photo.h)}" alt="">`
+      : pixelPicture(item, 5)}</div>
+    <div class="project-stage">
+      ${step >= 0 ? `<span class="project-steps">${STAGE_STEPS.map((_, i) => `<i class="${i <= step ? 'on' : ''}"></i>`).join('')}</span>` : ''}
+      <b>${STUDIO_WORDS.stages[item.stage] || ''}</b>
+    </div>
+    ${item.need || item.next ? `
+      <div class="finding tried project-next">
+        <b>${item.need ? `${STUDIO_WORDS.need}: ${escapeHtml(item.need)}` : STUDIO_WORDS.next}</b>
+        ${item.next ? `<p dir="auto">${escapeHtml(item.next)}</p>` : ''}
+      </div>` : ''}
+    ${text(STUDIO_WORDS.wants, item.wants)}
+    ${learned.length ? `<h2 class="label">${STUDIO_WORDS.learned}</h2><ul class="findings">${learned.map(f => findingHtml(f, [])).join('')}</ul>` : ''}
+    ${text(STUDIO_WORDS.where, item.where)}`;
+}
+
+function projectScreen(id) {
+  const item = savedShelf()?.items?.find(one => (one.id || one.thing) === id);
+  return { title: item?.name || STUDIO_WORDS.title, back: '#/studio',
+           html: `<div id="project"><p class="day-empty">${STUDIO_WORDS.loading}</p></div>`,
+           setup: () => {
+             const box = document.getElementById('project');
+             let shown = '';
+             loadShelf(shelf => {
+               const html = projectHtml(shelf, id);
+               if (html !== shown && box.isConnected) box.innerHTML = shown = html;
+             });
+           } };
 }
 
 // ---------- Findings ----------

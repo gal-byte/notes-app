@@ -271,6 +271,19 @@ function shopListInner(text) {
          rows.filter(r => r.line.startsWith('✓')).map(r => row(r.line, r.index)).join('');
 }
 
+// Its own row on home, right after אוכל, with how many things are left to buy (app.js)
+async function shoppingHomeRow() {
+  const shop = await foodNote(SHOP_TITLE);
+  if (!shop) return [];
+  const left = shopLines(shop.text).filter(line => !line.startsWith('✓')).length;
+  return [`
+    <a class="row" href="#/item/${shop.id}">
+      <span class="badge small picture"><img src="icons/groups/cart.png" alt=""></span>
+      <span class="row-main"><span class="row-title">${HUB_WORDS.shopping}</span></span>
+      <span class="row-end">${left || ''}</span>
+    </a>`];
+}
+
 // The checkboxes, with the plain text folded underneath for editing
 function shopListHtml(textFieldHtml, text) {
   return `<div class="shop-list" id="shop-list">${shopListInner(text)}</div>
@@ -308,8 +321,8 @@ function setupShopList(form) {
 // THE FOOD HUB (#/food, 2026-11-25)
 // One "אוכל" row on home instead of separate מתכונים and ארוחות rows.
 // Inside: today's total, an easy "what I ate" (the box at the bottom adds
-// a meal, 📷 opens #/meal), then meals, recipes, the shopping list and
-// the kitchen note. Nothing moves: the notes stay in their groups.
+// a meal, 📷 opens #/meal), then meals, recipes and the kitchen note.
+// The shopping list has its own row on home (shoppingHomeRow). Nothing moves: the notes stay in their groups.
 // ============================================================
 
 const KITCHEN_TITLE = '🍳 מה יש במטבח';
@@ -318,7 +331,6 @@ const HUB_WORDS = {
   photoMeal: 'צילום ארוחה',
   addPlaceholder: 'מה אכלתי?…',
   meals: 'ארוחות', recipes: 'מתכונים', shopping: 'רשימת קניות', kitchen: 'מה יש במטבח',
-  toBuy: n => n ? `${n} לקנות` : '',
   items: n => n ? `${n} פריטים` : '',
 };
 const FOOD_HUB = { id: 'food', name: HUB_WORDS.title, icon: 'utensils', tint: 'green' };
@@ -338,12 +350,10 @@ async function foodScreen() {
   const allRecipes = await getItemsInGroup('recipes');
   const creami = allRecipes.filter(item => isCreamiRecipe('recipes', item));
   const recipes = allRecipes.filter(item => !creami.includes(item));
-  const shop = await foodNote(SHOP_TITLE);
   const kitchen = await foodNote(KITCHEN_TITLE);
   await loadFoodTarget();
   const today = toISODate(new Date());
   const todayCount = mealItems.filter(item => item.createdAt && toISODate(new Date(item.createdAt)) === today).length;
-  const openToBuy = shop ? shopLines(shop.text).filter(line => !line.startsWith('✓')).length : 0;
 
   const row = (href, badge, name, end) => `
     <a class="row" href="${href}">
@@ -356,7 +366,6 @@ async function foodScreen() {
   rows.push(row('#/group/recipes', findGroup('recipes'), HUB_WORDS.recipes, recipes.length || ''));
   const flavors = creami.filter(item => !isCreamiBase('recipes', item)).length;
   rows.push(row('#/creami', { icon: 'star', tint: 'pink' }, CREAMI_WORDS.title, flavors || ''));
-  if (shop) rows.push(row(`#/item/${shop.id}`, { icon: 'cart', tint: 'amber' }, HUB_WORDS.shopping, HUB_WORDS.toBuy(openToBuy)));
   if (kitchen) rows.push(row(`#/item/${kitchen.id}`, { icon: 'home', tint: 'teal' }, HUB_WORDS.kitchen,
     HUB_WORDS.items(shopLines(kitchen.text).length)));
 

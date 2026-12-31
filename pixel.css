@@ -68,7 +68,7 @@ input:focus-visible,textarea:focus-visible{outline:none}
 .movie-meta,.movie-meta *{font-size:16px}
 /* studio (studio.js): projects stand on striped shelves. Every item draws the shelf under it across the whole screen, so each row gets one */
 .shelf{list-style:none;margin:0;padding:10px 6px 0;display:flex;flex-wrap:wrap;justify-content:space-evenly;align-items:flex-end;gap:22px 10px;overflow:hidden}
-.shelf-item{position:relative;display:flex;flex-direction:column;align-items:center;min-width:64px;text-align:center;white-space:nowrap}
+.shelf-item{position:relative;color:inherit;text-decoration:none;display:flex;flex-direction:column;align-items:center;min-width:64px;text-align:center;white-space:nowrap}
 .shelf-item img{image-rendering:pixelated;display:block;margin-bottom:21px}
 .shelf-item::before{content:"";position:absolute;inset:auto -100vw 40px;height:15px;background:var(--stripe)}
 .shelf-item b{font:700 20px/18px Handjet,Assistant}.shelf-item small{font:500 18px/16px Handjet,Assistant;color:var(--muted)}.shelf-item small.need{color:var(--m)}
@@ -81,3 +81,9 @@ input:focus-visible,textarea:focus-visible{outline:none}
 .finding{padding:10px 14px;border:2.5px dashed var(--line);overflow-wrap:anywhere}.finding b{font:600 19px/1.1 Handjet,Assistant;color:var(--muted)}.finding p{margin:4px 0;font-size:17px;line-height:1.35;color:var(--muted)}.finding small{font-size:14px;color:var(--faint)}.finding small a{color:inherit}
 .finding.tried{border:0;padding:12.5px 16.5px;background:var(--text);clip-path:var(--notch)}.finding.tried b{color:#a03c22;font-weight:700}.finding.tried p{color:var(--bg);font-weight:600}.finding.tried small{color:#6d523c}
 .finding.fixed p{text-decoration:line-through}.finding.fixed{opacity:.6}
+.shelf-item:active img{transform:translateY(-5px)}
+.project-picture{position:relative;padding-bottom:15px;background:#120c08}.project-picture::after{content:"";position:absolute;inset:auto 0 0;height:15px;background:var(--stripe)}
+.project-picture img{display:block;width:100%;height:auto;max-height:56vh;object-fit:contain}.project-picture img.pixel-art,.project-picture.pixel img{image-rendering:pixelated}.project-picture.pixel{display:flex;justify-content:center;padding-top:24px;background:none}.project-picture.pixel img{width:auto}
+.project-stage{display:flex;align-items:center;gap:14px;padding:16px var(--side) 12px;font:700 24px/1 Handjet,Assistant;color:var(--m)}.project-steps{display:flex;gap:5px}.project-steps i{width:25px;height:15px;background:#4a372a}.project-steps i.on{background:var(--o)}
+.project-next{margin:0 14px 6px}.project-next p{font-size:19px!important}
+.project-text{margin:0;padding:0 var(--side);white-space:pre-line;overflow-wrap:anywhere;font-size:17px;line-height:1.4;color:var(--muted)}#project .label{margin-top:20px}

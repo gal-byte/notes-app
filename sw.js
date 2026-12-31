@@ -78,6 +78,7 @@ const APP_FILES = [
   'icons/groups/robot.png',
   'icons/groups/bulb.png',
   'icons/groups/shelf.png',
+  'icons/groups/cart.png',
   'icons/box.png',
   'icons/reel.png',
   'icons/icon-192.png',

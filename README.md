@@ -77,7 +77,7 @@ the screen width. The zoom is kept on the device (localStorage `recipeTableZoom`
 ## Food hub (2026-11-25, `food.js`, `#/food`)
 - Home shows one **אוכל** row (where מתכונים was) instead of separate מתכונים and ארוחות rows. Inside: today's
   total, "מה אכלתי?" (the box at the bottom adds a meal to ארוחות; **צילום ארוחה** opens `#/meal`), then rows for
-  ארוחות, מתכונים, 🛒 רשימת קניות and 🍳 מה יש במטבח (both notes stay in לא ממוין; a row shows only if the note exists).
+  ארוחות, מתכונים and 🍳 מה יש במטבח (the note stays in לא ממוין; a row shows only if it exists).
   Back from ארוחות / מתכונים goes to the hub. Nothing is moved or renamed.
 - Anywhere, typing "אכלתי שקשוקה" in the quick-add box saves a meal "שקשוקה" in ארוחות.
 - Recipes filter by fixed categories instead of every tag: ארוחת בוקר, קינוחים, מרקים, סלטים, מאפים ולחמים,
@@ -129,7 +129,7 @@ the screen width. The zoom is kept on the device (localStorage `recipeTableZoom`
 ## Food: quick logging (2026-11-25, `food.js`)
 - Hub layout (2026-11-26, decluttered): target bars (tap to edit; plain total when no target), then one row of two
   chips — **"N ארוחות היום"** (opens ארוחות, which has no hub row any more) and **צילום ארוחה** — then
-  מתכונים / רשימת קניות / מטבח. The "שוב?" repeat chips were removed (clutter); recipes' + still adds a meal.
+  מתכונים / מטבח. The "שוב?" repeat chips were removed (clutter); recipes' + still adds a meal.
 - **צילום ארוחה** opens the camera directly and saves "ארוחה 13:05" with the photo, staying on the hub (no
   editor). `#/meal` (app icon shortcut) is unchanged.
 - The home **אוכל** row shows today's "1,450 קל׳ · 82 ג׳" (or "2 ארוחות היום" while waiting for estimates),
@@ -144,10 +144,11 @@ the screen width. The zoom is kept on the device (localStorage `recipeTableZoom`
 ## Home rows (2026-12-22)
 Not on home: סדרות (a tab at the top of סרטים; still its own group, the TV hub reads it), ציטוטים (a tab in the journal) and
 מתנות (comes back by itself if something is added to it). Quick add and the group lists still have all of them.
+🛒 **רשימת קניות** has its own row after אוכל (2026-12-31, was inside the food hub), with how many things are left to buy.
 
-## Studio (2026-12-31, `studio.js`, `#/studio`, `#/findings`)
+## Studio (2026-12-31, `studio.js`, `#/studio`, `#/project/<id>`, `#/findings`)
 Making projects as pixel pictures on shelves (the more color, the further along), and a cassette that opens a search over what
-was learned: things that were tried look warm, things only read or guessed are quiet. Read only, from notify's `GET /shelf`
+was learned. A tap on a project opens its page: photo, stage, next step, your words, what was learned there. Things that were tried look warm, things only read or guessed are quiet. Read only, from notify's `GET /shelf`
 (tailnet only), which gets it from the PC; see notify's `docs/health.md`. The last copy stays on the phone (`localStorage.shelf`).
 **This repo is public: project names, pictures and findings never go in it.** A project without a picture is a closed box.
 
