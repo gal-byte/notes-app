@@ -18,7 +18,7 @@
 // ============================================================
 
 // Shown at the bottom of settings, to tell which version a phone runs
-const APP_VERSION = '29.12 · 3';
+const APP_VERSION = '31.12 · 1';
 
 const JOURNAL_WORDS = {
   today: 'היום',
