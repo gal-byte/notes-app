@@ -145,6 +145,12 @@ the screen width. The zoom is kept on the device (localStorage `recipeTableZoom`
 Not on home: סדרות (a tab at the top of סרטים; still its own group, the TV hub reads it), ציטוטים (a tab in the journal) and
 מתנות (comes back by itself if something is added to it). Quick add and the group lists still have all of them.
 
+## Studio (2026-12-31, `studio.js`, `#/studio`, `#/findings`)
+Making projects as pixel pictures on shelves (the more color, the further along), and a cassette that opens a search over what
+was learned: things that were tried look warm, things only read or guessed are quiet. Read only, from notify's `GET /shelf`
+(tailnet only), which gets it from the PC; see notify's `docs/health.md`. The last copy stays on the phone (`localStorage.shelf`).
+**This repo is public: project names, pictures and findings never go in it.** A project without a picture is a closed box.
+
 ## Server screen (2026-11-25, `dashboard.js`, `#/server`)
 The shield at the top of home opens **שרת**: whether the home server's apps answer (and stopped containers,
 TV hub, memory, disk), Claude on the server (last and next run of the קלוד to-do list, its result, changes

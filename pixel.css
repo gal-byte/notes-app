@@ -66,3 +66,18 @@ details>summary{padding-inline:var(--side)!important}
 input:focus-visible,textarea:focus-visible{outline:none}
 .switch::after{background:var(--text)!important;box-shadow:none!important}.switch:checked::after{background:var(--bg)!important}
 .movie-meta,.movie-meta *{font-size:16px}
+/* studio (studio.js): projects stand on striped shelves. Every item draws the shelf under it across the whole screen, so each row gets one */
+.shelf{list-style:none;margin:0;padding:10px 6px 0;display:flex;flex-wrap:wrap;justify-content:space-evenly;align-items:flex-end;gap:22px 10px;overflow:hidden}
+.shelf-item{position:relative;display:flex;flex-direction:column;align-items:center;min-width:64px;text-align:center;white-space:nowrap}
+.shelf-item img{image-rendering:pixelated;display:block;margin-bottom:21px}
+.shelf-item::before{content:"";position:absolute;inset:auto -100vw 40px;height:15px;background:var(--stripe)}
+.shelf-item b{font:700 20px/18px Handjet,Assistant}.shelf-item small{font:500 18px/16px Handjet,Assistant;color:var(--muted)}.shelf-item small.need{color:var(--m)}
+.cassette{display:block;margin:26px 14px 0;padding:12.5px;background:var(--raised);color:inherit;text-decoration:none;clip-path:var(--notch)}
+.cassette-label{display:block;position:relative;padding:9px 14px 25px;background:var(--text);color:var(--bg);clip-path:var(--notch)}.cassette-label::after{content:"";position:absolute;inset:auto 0 0;height:15px;background:var(--stripe)}
+.cassette-label b{display:block;font:700 21px/1.1 Handjet,Assistant;color:#a03c22}.cassette-label span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;font-size:17px;font-weight:600;line-height:1.3}
+.cassette-reels{display:flex;justify-content:center;align-items:center;gap:14px;padding-top:10px}.cassette-reels img{width:32.5px;height:32.5px;image-rendering:pixelated}.cassette-reels i{display:flex;align-items:center;gap:8px;padding:4px 12px;background:var(--bg);font:600 20px/1.2 Handjet,Assistant}.cassette-reels svg.px{width:16px;height:16px}
+.shelf-when{margin:10px 0 0;text-align:center;font:500 18px/1.2 Handjet,Assistant;color:var(--faint)}
+.findings{list-style:none;margin:12px 0 0;padding:0 14px;display:grid;gap:8px}
+.finding{padding:10px 14px;border:2.5px dashed var(--line);overflow-wrap:anywhere}.finding b{font:600 19px/1.1 Handjet,Assistant;color:var(--muted)}.finding p{margin:4px 0;font-size:17px;line-height:1.35;color:var(--muted)}.finding small{font-size:14px;color:var(--faint)}.finding small a{color:inherit}
+.finding.tried{border:0;padding:12.5px 16.5px;background:var(--text);clip-path:var(--notch)}.finding.tried b{color:#a03c22;font-weight:700}.finding.tried p{color:var(--bg);font-weight:600}.finding.tried small{color:#6d523c}
+.finding.fixed p{text-decoration:line-through}.finding.fixed{opacity:.6}

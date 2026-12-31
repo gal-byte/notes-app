@@ -294,6 +294,9 @@ async function homeScreen() {
       <span class="row-main"><span class="row-title">${escapeHtml(group.name)}</span></span>
       <span class="row-end">${group.id === 'food' ? foodEnd : counts[group.id] || ''}</span>
     </a>`);
+  // The studio (studio.js) isn't a group: it sits after the reels
+  const afterReels = homeGroups.findIndex(group => group.id === 'reels') + 1;
+  groupRows.splice(afterReels || groupRows.length, 0, studioHomeRow());
   groupRows.push(`
     <a class="row row-quiet" href="#/group-settings/new">
       <span class="badge small plain">${icon('plus')}</span>
@@ -594,6 +597,9 @@ async function buildScreen(page, id, extra) {
     return { title: DASH_WORDS.title, html: serverScreen(), back: '#/home', setup: setupServerScreen,
              actions: `<button type="button" class="icon-button" id="dash-refresh" aria-label="${DASH_WORDS.refresh}">${icon('sync')}</button>` };
   }
+  // "#/studio": the making projects on a shelf. "#/findings": search what was learned (studio.js)
+  if (page === 'studio') return { title: STUDIO_WORDS.title, html: studioScreen(), back: '#/home', setup: setupStudio };
+  if (page === 'findings') return { title: STUDIO_WORDS.findings, html: findingsScreen(), back: '#/studio', setup: setupFindings };
   if (page === 'group-settings') {
     const html = groupSettingsScreen(id);
     if (html) {
