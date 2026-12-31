@@ -152,6 +152,12 @@ was learned. A tap on a project opens its page: photo, stage and one short next 
 (tailnet only), which gets it from the PC; see notify's `docs/health.md`. The last copy stays on the phone (`localStorage.shelf`).
 **This repo is public: project names, pictures and findings never go in it.** A project without a picture is a closed box.
 
+## Discover (2026-12-31, `discover.js`, `#/discover`, from the studio)
+**לגלות**: six random works from the archives saved in רילס, other ones each time it opens (or with the button at the top). A tap
+opens the archive at that work; a heart saves it in רעיונות with its picture and link, another tap takes it back. The home server
+picks about 30 a day (`GET /discover`, notify's `docs/discover.md`); pictures load from the archives, without a referrer.
+Nothing is kept except which of today's works were already shown (`localStorage.discoverSeen`).
+
 ## Server screen (2026-11-25, `dashboard.js`, `#/server`)
 The shield at the top of home opens **שרת**: whether the home server's apps answer (and stopped containers,
 TV hub, memory, disk), Claude on the server (last and next run of the קלוד to-do list, its result, changes

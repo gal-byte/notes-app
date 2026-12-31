@@ -93,6 +93,7 @@ function studioHtml(shelf, offline) {
   const when = shelf.at ? timeAgo(shelf.at) : '';
   return `
     ${shelf.items.length ? `<ul class="shelf">${shelf.items.map(shelfItemHtml).join('')}</ul>` : `<p class="day-empty">${STUDIO_WORDS.empty}</p>`}
+    <a class="discover-link" href="#/discover">${icon('sparkle')}<b>${DISCOVER_WORDS.title}</b></a>
     ${cassetteHtml(shelf.findings)}
     ${when ? `<p class="shelf-when">${offline ? STUDIO_WORDS.old(when) : STUDIO_WORDS.updated(when)}</p>` : ''}`;
 }

@@ -160,7 +160,7 @@ async function runSync() {
 // Show what came from the other device, unless you're in the middle of editing
 function redrawAfterSync() {
   const page = location.hash.replace('#/', '').split('/')[0];
-  if (['item', 'new', 'group-settings', 'add'].includes(page)) return;
+  if (['item', 'new', 'group-settings', 'add', 'discover'].includes(page)) return;   // discover: the works would swap
   if (creamiSheetOpen()) return;   // don't wipe a Creami form you're filling in
   // Typing in a box on the screen (search, a quick field...): redrawing now
   // would throw the box away and close the phone keyboard. Wait until you leave it.

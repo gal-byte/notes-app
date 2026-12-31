@@ -60,6 +60,7 @@ const APP_FILES = [
   'settings.js',
   'dashboard.js',
   'studio.js',
+  'discover.js',
   'app.js',
   'manifest.json',
   'fonts/rubik-hebrew.woff2',

@@ -602,6 +602,7 @@ async function buildScreen(page, id, extra) {
   // "#/studio": the making projects on a shelf. "#/findings": search what was learned (studio.js)
   if (page === 'studio') return { title: STUDIO_WORDS.title, html: studioScreen(), back: '#/home', setup: setupStudio };
   if (page === 'project') return projectScreen(id);
+  if (page === 'discover') return discoverScreen();   // random works from the saved archives (discover.js)
   if (page === 'findings') return { title: STUDIO_WORDS.findings, html: findingsScreen(), back: '#/studio', setup: setupFindings };
   if (page === 'group-settings') {
     const html = groupSettingsScreen(id);
