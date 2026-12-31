@@ -90,10 +90,10 @@ async function calendarHtml() {
       <h2 class="cal-title">${monthTitle}</h2>
       ${showTodayButton ? `<button type="button" class="text-button" data-go-today>${TEXT.today}</button>` : ''}
       <button type="button" class="icon-button" data-move="-1" aria-label="${TEXT.prevMonth}">
-        <svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>
+        <svg class="px" viewBox="0 0 16 16"><path d="M6 4h1v1h-1zM7 5h1v1h-1zM8 6h1v1h-1zM9 7h1v1h-1zM9 8h1v1h-1zM8 9h1v1h-1zM7 10h1v1h-1zM6 11h1v1h-1z"/></svg>
       </button>
       <button type="button" class="icon-button" data-move="1" aria-label="${TEXT.nextMonth}">
-        <svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg>
+        <svg class="px" viewBox="0 0 16 16"><path d="M9 4h1v1h-1zM8 5h1v1h-1zM7 6h1v1h-1zM6 7h1v1h-1zM6 8h1v1h-1zM7 9h1v1h-1zM8 10h1v1h-1zM9 11h1v1h-1z"/></svg>
       </button>
     </div>
 

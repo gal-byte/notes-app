@@ -17,10 +17,19 @@ A new note used to be saved only once it had a title; text without one was silen
 The add box keeps text that wasn't added yet (`addDraft:` in localStorage, one per box) when you change screens or the app closes; it used to be wiped.
 A link shared from another app only fills the box; if an earlier one still waits there, that one is saved first instead of being replaced.
 
+## The look: pixel + cassette (2026-12-31, `pixel.css`)
+Dark brown, 70s stripes, pixel icons, corners cut in steps. Always dark, also when the phone is in light mode.
+- `pixel.css` loads last and holds colors, letters and shapes; `style.css`, `journal.css` and `food.css` still hold the layout.
+  To see the old look, take its line out of `index.html` (the icons stay pixel).
+- Fonts, saved in `fonts/`: **Handjet** (pixel letters) for titles, names and numbers, **Assistant** for anything long.
+- Icons (`icons.js`) are 16x16 squares in one path. The big groups have a colored 14x14 picture in `icons/groups/`; a new
+  picture also goes into `GROUP_PICTURES` and the file list in `sw.js`.
+- Avoid here: round corners, shadows, glow, gradients that fade, pills, one accent color on black.
+
 ## Tests (2026-12-22, `tests/`)
 `node --test tests/*.test.js` (Node only, nothing to install): merging and syncing notes, the journal day's text (nothing you wrote is lost or moved), a Creami
 pint's numbers, quick add, and that every file in `index.html` is in the offline copy. Made-up notes, no network.
-CSS: `style.css` (shared), then `journal.css`, then `food.css`; the order in `index.html` matters.
+CSS: `style.css` (shared), then `journal.css`, `food.css` and `pixel.css` (the look); the order in `index.html` matters.
 
 ## The journal's day page (2026-12-22, `journal.js`, `journaltext.js`, `journaldraft.js`)
 - Top to bottom: the date and a score badge (tap: 1-10), the best photo (the others open from it), a short **story**, at most

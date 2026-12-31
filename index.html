@@ -7,18 +7,19 @@
   <!-- interactive-widget: when the keyboard opens, shrink the page so the typing box stays visible -->
   <!-- maximum-scale / user-scalable: no pinch or double-tap zoom, like an app -->
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
-  <!-- Color of the phone's top bar (light / dark) -->
-  <meta name="theme-color" content="#faf9f7" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#121211" media="(prefers-color-scheme: dark)">
+  <!-- Color of the phone's top bar (the app is always dark) -->
+  <meta name="theme-color" content="#1e1510">
   <title>הפתקים שלי</title>
   <!-- Makes it installable: name, icon, full screen (see manifest.json) -->
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <link rel="preload" href="fonts/rubik-hebrew.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/handjet-hebrew.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/assistant-hebrew.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="journal.css">
   <link rel="stylesheet" href="food.css">
+  <link rel="stylesheet" href="pixel.css">
 </head>
 <body>
 
@@ -26,7 +27,7 @@
   <header class="topbar">
     <a id="back-button" class="icon-button back-button" href="#/home" hidden aria-label="חזרה">
       <!-- In right-to-left, "back" points to the right -->
-      <svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>
+      <svg class="px" viewBox="0 0 16 16"><path d="M6 4h1v1h-1zM7 5h1v1h-1zM8 6h1v1h-1zM9 7h1v1h-1zM9 8h1v1h-1zM8 9h1v1h-1zM7 10h1v1h-1zM6 11h1v1h-1z"/></svg>
     </a>
     <h1 id="screen-title"></h1>
     <div class="topbar-actions" id="topbar-actions"></div>
@@ -44,7 +45,7 @@
       <div class="addbar-row">
         <textarea id="quick-text" rows="1" dir="auto" enterkeyhint="done"></textarea>
         <button class="send-button" aria-label="שמירה">
-          <svg viewBox="0 0 24 24"><path d="M12 19V5m-6 6 6-6 6 6"/></svg>
+          <svg class="px" viewBox="0 0 16 16"><path d="M7 3h2v1h-2zM6 4h4v1h-4zM5 5h6v1h-6zM4 6h2v1h-2zM7 6h2v1h-2zM10 6h2v1h-2zM3 7h2v1h-2zM7 7h2v1h-2zM11 7h2v1h-2zM7 8h2v1h-2zM7 9h2v1h-2zM7 10h2v1h-2zM7 11h2v1h-2zM7 12h2v1h-2z"/></svg>
         </button>
       </div>
     </div>

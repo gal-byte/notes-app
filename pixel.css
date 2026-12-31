@@ -1,0 +1,68 @@
+/* ============================================================
+   THE LOOK: PIXEL + CASSETTE (2026-12-31)
+   Loaded last, on top of style.css, journal.css and food.css: those
+   hold the layout, this file holds colors, letters and shapes.
+   Dark brown, 70s stripes (--stripe), corners cut in steps (--notch),
+   no round corners, no shadows. Always dark.
+   Handjet = titles, names and numbers. Assistant = anything long.
+   ============================================================ */
+@font-face { font-family: Handjet; font-weight: 100 900; font-display: swap; src: url(fonts/handjet-hebrew.woff2) format("woff2"); unicode-range: U+0307-0308, U+0590-05FF, U+200C-2010, U+20AA, U+25CC, U+FB1D-FB4F; }
+@font-face { font-family: Handjet; font-weight: 100 900; font-display: swap; src: url(fonts/handjet-latin.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-200B, U+2011-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215; }
+@font-face { font-family: Assistant; font-weight: 200 800; font-display: swap; src: url(fonts/assistant-hebrew.woff2) format("woff2"); unicode-range: U+0307-0308, U+0590-05FF, U+200C-2010, U+20AA, U+25CC, U+FB1D-FB4F; }
+@font-face { font-family: Assistant; font-weight: 200 800; font-display: swap; src: url(fonts/assistant-latin.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-200B, U+2011-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215; }
+:root{--bg:#1e1510;--raised:#33251c;--fill:#33251c;--text:#efdfbd;--muted:#c4ab8b;--faint:#9a8167;--line:#4a372a;--accent:#e6b04a;--accent-soft:#4a3517;--accent-text:#1e1510;--danger:#f07a5a;--star:#e6b04a;
+--r:#b84a2e;--o:#e27a2e;--m:#e6b04a;--stripe:linear-gradient(var(--m) 33.4%,var(--o) 33.4% 66.7%,var(--r) 66.7%);--side:20px;
+--notch:polygon(0 5px,5px 5px,5px 0,calc(100% - 5px) 0,calc(100% - 5px) 5px,100% 5px,100% calc(100% - 5px),calc(100% - 5px) calc(100% - 5px),calc(100% - 5px) 100%,5px 100%,5px calc(100% - 5px),0 calc(100% - 5px));color-scheme:dark}
+.t-amber{--g:#e6b04a;--gs:#4a3517}
+.t-orange{--g:#e88a45;--gs:#4d2a12}
+.t-rose{--g:#ec8f73;--gs:#4f2419}
+.t-pink{--g:#de8fa8;--gs:#48222f}
+.t-green{--g:#a3bf6a;--gs:#30381a}
+.t-teal{--g:#7fc0ae;--gs:#1f3a34}
+.t-sky{--g:#8fbcd0;--gs:#20353f}
+.t-indigo{--g:#9aa6dc;--gs:#2a2d47}
+.t-violet{--g:#c39ad6;--gs:#3b2845}
+.t-slate{--g:#c4ab8b;--gs:#33251c}
+body{font-family:Assistant,Rubik,sans-serif;font-size:18px}*,*::before,*::after{border-radius:0!important}
+svg.px{fill:currentColor;stroke:none;shape-rendering:crispEdges;width:24px;height:24px}svg.px.inline,.day-quote-open svg.px,.voice-stop svg.px,.voice-remove svg.px,.day-words button svg.px,.journal-photo-remove svg.px{width:16px;height:16px}
+h1,.topbar h1,.title-input,.journal-title,.cal-title{font-family:Handjet,Assistant!important;font-weight:700}
+.topbar{min-height:66px}.topbar h1{font-size:34px}.topbar.home h1{font-size:42px}.title-input,.journal-title{font-size:38px;line-height:1.1}
+.label{font:600 21px/1 Handjet;color:var(--muted);margin-bottom:8px}
+.row-title{font-weight:600;font-size:18px}.row-end,.score-badge,.chip,.week-day,.reel-tile-count,.reel-tile-name,.pill-button,.segmented button,.target-bar,.cal-day,.journal-today,.movie-meta{font-family:Handjet,Assistant!important}
+.row-end{font-size:21px}.chip{font-size:20px;font-weight:600;padding:6px 14px;clip-path:var(--notch)}.chip.selected{background:var(--o);color:var(--bg)}
+.pill-button{font-size:20px;font-weight:600;border:none;clip-path:var(--notch)}
+.row+.row::before{border-top:2.5px solid #33251c}
+.badge{background:none!important;width:35px;height:35px}.badge.picture img{width:35px;height:35px;image-rendering:pixelated}.badge svg.px{width:32px;height:32px}
+/* home: every group is a tape */
+.topbar.home~#screen .rows{gap:5px;padding:0 14px}.topbar.home~#screen .row{height:56px;background:#33251c linear-gradient(to right,var(--r) 7.5px,var(--o) 7.5px 15px,var(--m) 15px 22.5px,transparent 22.5px);clip-path:var(--notch);padding:0 14px 0 36px}.topbar.home~#screen .row::before{display:none}.topbar.home~#screen .row-title{font:700 27px/1.1 Handjet}
+.topbar.home~#screen .row-quiet{background:none}
+.week-day small{font-size:19px;color:var(--muted)}.week-day b{font-size:26px;font-weight:600}.week-day.today b{color:var(--text)}.week-day.selected{background:var(--o);clip-path:var(--notch)}.week-day.selected b,.week-day.selected small{color:var(--bg)}
+.addbar-row{background:#120c08;border:none;box-shadow:none;clip-path:var(--notch);outline:2.5px solid #7d6048;outline-offset:-2.5px}.send-button{background:none;color:var(--muted)}
+.journal-today{background:var(--o)!important;color:var(--bg)!important;clip-path:var(--notch);font-size:24px}.journal-today span{font:700 26px/1.1 Handjet}
+.tier-common{--tier:#a9bccb}.tier-uncommon{--tier:#7fae5a}.tier-rare{--tier:#e6a03a}.tier-epic{--tier:#b06fc4}.tier-legendary{--tier:linear-gradient(90deg,#4d8f86 25%,#e6b04a 25% 50%,#e27a2e 50% 75%,#c65a8a 75%);animation:none}
+.score-badge{font-size:23px!important;font-weight:700;clip-path:var(--notch);box-shadow:none!important;text-shadow:none!important}
+.journal-thumb{width:40px;height:40px}.day-text{font-size:19px}
+.day-hero,.reel-cover{border-bottom:15px solid;border-image:var(--stripe) 1}
+.reel-tile{clip-path:var(--notch);position:relative;padding-bottom:28px!important}.reel-tile::after{content:"";position:absolute;inset:auto 0 0 0;height:15px;background:var(--stripe)}.reel-tile svg.px{width:40px;height:40px}.reel-tile-name{font-size:25px;font-weight:700}.reel-tile-count{font-size:21px}
+.target-bar{font-size:20px;gap:5px}.target-bars{gap:12px}.target-track{height:15px;background:repeating-linear-gradient(to left,#33251c 0 10px,var(--bg) 10px 12.5px)}.target-fill{background:repeating-linear-gradient(to left,var(--m) 0 10px,var(--bg) 10px 12.5px)}
+.thumb.poster{width:48px;height:72px}.poster-big{box-shadow:none}.movie-overview{font-size:17px}
+.claude-now{font:500 20px Handjet!important;background:none!important}
+.segmented{padding:0}.segmented button.selected{background:var(--o);color:var(--bg);box-shadow:none}.segmented button{font-size:19px}
+.day-ask,.quote-card{box-shadow:none}
+.day-hero{border:0!important}.day-hero::after{content:"";position:absolute;inset:auto 0 0 0;height:15px;background:var(--stripe)}.day-hero span{bottom:25px}
+.day-notice{border:0!important;padding:10px 14px!important;background:#33251c;clip-path:var(--notch)}
+.badge.tiny{width:24px;height:24px}.badge.tiny img{width:28px;height:28px}
+.addbar-inner{background:#7d6048;padding:2.5px;clip-path:var(--notch)}.addbar-row{outline:none}
+.addbar{padding-inline:14px}
+.back-button svg.px{stroke:currentColor;stroke-width:1}
+.food-ate .target-bars{align-self:stretch;width:100%!important}.food-ate{align-items:stretch!important}.target-bars{width:100%!important;max-width:none!important}
+.movie-meta{font-size:20px}.movie-meta *{font-size:20px}
+details>summary{padding-inline:var(--side)!important}
+.topbar.home~#screen .row{height:52px;min-height:52px}.week-day{padding-block:6px!important}.week-open{height:22px!important;min-height:0!important}
+.day-empty{padding-block:6px 0!important}.topbar.home~#screen .label{margin-top:14px}
+.meal-chips .chip{font-size:20px}
+.row-sub{font-size:15px}
+:focus-visible{outline:2.5px solid var(--m);outline-offset:-2.5px}
+input:focus-visible,textarea:focus-visible{outline:none}
+.switch::after{background:var(--text)!important;box-shadow:none!important}.switch:checked::after{background:var(--bg)!important}
+.movie-meta,.movie-meta *{font-size:16px}
